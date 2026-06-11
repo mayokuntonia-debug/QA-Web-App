@@ -1,0 +1,2014 @@
+const PDF_CONFIG = {
+  OUTPUT_FOLDER_ID: '1p4tN-9Fxl932sCgQ43IpVC0Bm2lG2ssE',
+  LOGO_FILE_ID: '13AaR3rM1wioNDvUCNRQmRbTbCkVJZEPG'
+};
+
+const SPREADSHEET_ID = '1NBVi0nq_vlbEEUz5Bpfl9APKDfNG0PFxsYq8Ud5m8xE';
+
+function getAppSpreadsheet_() {
+  return SpreadsheetApp.openById(SPREADSHEET_ID);
+}
+
+function doGet(e) {
+  const params = e && e.parameter ? e.parameter : {};
+
+  if (params.view === 'supervisorReport' && params.submissionId) {
+    return renderStandaloneSupervisorReport_(params.submissionId);
+  }
+
+  return HtmlService.createHtmlOutputFromFile('index')
+    .setTitle('Report Portal')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+function renderStandaloneSupervisorReport_(submissionId) {
+  const details = sanitizeSubmissionDetails_(
+    getSubmissionDetailsInternal_(submissionId)
+  );
+
+  const template = HtmlService.createTemplateFromFile('supervisor_report');
+  template.details = details;
+  template.currentUserEmail = getCurrentUserEmail_();
+
+  return template.evaluate()
+    .setTitle('Supervisor Report Detail')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+function getInitialData() {
+  const ss = getAppSpreadsheet_();
+
+  const members = getSingleColumnValues_(ss.getSheetByName('Members'), 1);
+  const memberDddIds = getMemberDddIdMap_(ss.getSheetByName('Members'));
+  const mentors = getSingleColumnValues_(ss.getSheetByName('Mentors'), 1);
+
+  const ispRows = getDataRows_(ss.getSheetByName('ISP_Outcomes'));
+  const activityRows = getDataRows_(ss.getSheetByName('Activities'));
+  const strategyRows = getDataRows_(ss.getSheetByName('Strategies'));
+
+  const email = getCurrentUserEmail_();
+  const supervisorContext = getSupervisorContextByEmail_(email);
+
+  return {
+    currentUserEmail: email,
+    webAppUrl: ScriptApp.getService().getUrl(),
+    isSupervisor: supervisorContext.isSupervisor,
+    supervisorName: supervisorContext.name,
+    supervisorCenters: supervisorContext.centers,
+    logoDataUrl: getLogoDataUrl_(),
+
+    members: members,
+    memberDddIds: memberDddIds,
+    mentors: mentors,
+
+    services: [
+      'Day Habilitation',
+      'LOL',
+      'CBS',
+      'Community Inclusion Service'
+    ],
+    serviceLocations: [
+      'Hackensack',
+      'Oxford',
+      'Glen Gardner',
+      'Union City',
+      'Community',
+      'Home'
+    ],
+    medicationOptions: [
+      'Yes MAR',
+      'Yes PRN',
+      'Yes OTC',
+      'N/A',
+      'No'
+    ],
+    taskLocations: [
+      'Center',
+      'Community'
+    ],
+    promptLevels: [
+      'Full Physical Guidance',
+      'Partial Physical Guidance',
+      'Direct Verbal',
+      'Indirect Verbal',
+      'Gestural',
+      'Visual',
+      'Modeling'
+    ],
+    timeOptions: [
+      '9:00 AM',
+      '9:30 AM',
+      '10:00 AM',
+      '10:30 AM',
+      '11:00 AM',
+      '11:30 AM',
+      '12:00 PM',
+      '12:30 PM',
+      '1:00 PM',
+      '1:30 PM',
+      '2:00 PM',
+      '2:30 PM',
+      '3:00 PM',
+      '3:30 PM'
+    ],
+    ispRows: ispRows,
+    activityRows: activityRows,
+    strategyRows: strategyRows
+  };
+}
+
+function getLogoDataUrl_() {
+  try {
+    const file = DriveApp.getFileById(PDF_CONFIG.LOGO_FILE_ID);
+    const blob = file.getBlob();
+    const contentType = blob.getContentType();
+    const base64 = Utilities.base64Encode(blob.getBytes());
+
+    return 'data:' + contentType + ';base64,' + base64;
+  } catch (error) {
+    return '';
+  }
+}
+
+function getDashboardData() {
+  const ss = getAppSpreadsheet_();
+  const sheet = getOrCreateSubmissionsSheet_(ss);
+  const values = sheet.getDataRange().getValues();
+
+  if (values.length < 2) {
+    const emptyResult = {
+      reports: [],
+      members: []
+    };
+
+    cache.put(cacheKey, JSON.stringify(emptyResult), 300);
+    return emptyResult;
+  }
+
+  const headers = values[0];
+  const colMap = mapHeaders_(headers);
+  const data = values.slice(1);
+  const grouped = {};
+
+  data.forEach(function(row) {
+    const submissionId = String(row[colMap['Submission ID']] || '').trim();
+    if (!submissionId) return;
+
+    if (!grouped[submissionId]) {
+      grouped[submissionId] = {
+        submissionId: submissionId,
+        timestamp: formatDateValue_(row[colMap['Timestamp']]),
+        specialistEmail: String(row[colMap['Specialist Email']] || '').trim(),
+        memberName: String(row[colMap['Member Name']] || '').trim(),
+        dddId: getCellByHeader_(row, colMap, 'DDD-ID'),
+        service: String(row[colMap['Service']] || '').trim(),
+        date: formatDateValue_(row[colMap['Date']]),
+        status: String(row[colMap['Status']] || 'Pending').trim()
+      };
+    }
+  });
+
+  const reports = Object.values(grouped);
+
+  const result = {
+    reports: reports,
+    members: [...new Set(reports.map(r => r.memberName).filter(Boolean))].sort()
+  };
+
+  return result;
+}
+
+function submitReport(userEmail, payload) {
+  validateReportPayload_(payload);
+
+  userEmail = normalize_(userEmail);
+  if (!userEmail) {
+    throw new Error('Unable to determine signed-in user email.');
+  }
+
+  const ss = getAppSpreadsheet_();
+  const sheet = getOrCreateSubmissionsSheet_(ss);
+  const headerMap = getHeaderMap_(sheet);
+
+  const submissionId = createSubmissionId_();
+  const timestamp = new Date();
+
+  const rows = payload.tasks.map(function(task, index) {
+    return buildSubmissionRow_(headerMap, {
+      submissionId: submissionId,
+      timestamp: timestamp,
+      specialistEmail: userEmail,
+      mentorName: payload.mentorName,
+      memberName: payload.memberName,
+      dddId: payload.dddId,
+      service: payload.service,
+      date: payload.date,
+      startTime: payload.startTime,
+      endTime: payload.endTime,
+      units: payload.units,
+      serviceLocation: payload.serviceLocation,
+      ispOutcome: payload.ispOutcome,
+      medicationAdministered: payload.medicationAdministered,
+      signature: payload.signature,
+      taskNumber: index + 1,
+      taskLocation: task.location,
+      activity: task.activity,
+      taskCategory: task.taskCategory,
+      promptLevel: task.promptLevel,
+      strategy: task.strategy,
+      notes: task.notes,
+      status: 'Pending',
+      supervisorName: '',
+      supervisorComment: '',
+      reviewedAt: ''
+    });
+  });
+
+  if (rows.length) {
+    sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
+  }
+
+  // notifySupervisorsOfSubmission_(payload, userEmail, false);
+
+  CacheService.getScriptCache().remove('dashboard_all');
+
+  return {
+    success: true,
+    submissionId: submissionId,
+    message: 'Report submitted successfully.'
+  };
+}
+
+
+function getMyReports(userEmail, page, searchTerm) {
+  userEmail = normalize_(userEmail);
+
+  const ss = getAppSpreadsheet_();
+  const sheet = getOrCreateSubmissionsSheet_(ss);
+  const values = sheet.getDataRange().getValues();
+
+  if (values.length < 2) {
+    return emptyPagedResult_(page);
+  }
+
+  const headers = values[0];
+  const data = values.slice(1);
+  const colMap = mapHeaders_(headers);
+  const grouped = {};
+
+  data.forEach(function(row) {
+    const rowEmail = normalize_(row[colMap['Specialist Email']]);
+    const memberName = String(row[colMap['Member Name']] || '').trim();
+    const submissionId = String(row[colMap['Submission ID']] || '').trim();
+
+    if (!submissionId) return;
+    if (!userEmail || rowEmail !== userEmail) return;
+
+    if (searchTerm) {
+      const term = normalize_(searchTerm);
+      if (!memberName.toLowerCase().includes(term)) return;
+    }
+
+    if (!grouped[submissionId]) {
+      grouped[submissionId] = {
+        submissionId: submissionId,
+        timestamp: formatDateValue_(row[colMap['Timestamp']]),
+        memberName: memberName,
+        dddId: getCellByHeader_(row, colMap, 'DDD-ID'),
+        mentorName: String(row[colMap['Mentor Name']] || '').trim(),
+        service: String(row[colMap['Service']] || '').trim(),
+        date: formatDateValue_(row[colMap['Date']]),
+        serviceLocation: String(row[colMap['Service Location']] || '').trim(),
+        status: String(row[colMap['Status']] || 'Pending').trim(),
+        supervisorComment: String(row[colMap['Supervisor Comment']] || '').trim()
+      };
+    }
+  });
+
+  const reports = Object.values(grouped).sort(function(a, b) {
+    return String(b.timestamp).localeCompare(String(a.timestamp));
+  });
+
+  return paginateReports_(reports, page);
+}
+
+function getMyReportDetails(userEmail, submissionId) {
+  userEmail = normalize_(userEmail);
+  const details = getSubmissionDetailsInternal_(submissionId);
+
+  if (normalize_(details.specialistEmail) !== userEmail) {
+    throw new Error('You do not have access to this report.');
+  }
+
+  return sanitizeSubmissionDetails_(details);
+}
+
+function updateMyReport(userEmail, payload) {
+  validateReportPayload_(payload);
+
+  if (!payload.submissionId) {
+    throw new Error('Submission ID is required.');
+  }
+
+  userEmail = normalize_(userEmail);
+
+  const ss = getAppSpreadsheet_();
+  const sheet = getOrCreateSubmissionsSheet_(ss);
+  const values = sheet.getDataRange().getValues();
+
+  if (values.length < 2) {
+    throw new Error('No submissions found.');
+  }
+
+  const headers = values[0];
+  const colMap = mapHeaders_(headers);
+  const data = values.slice(1);
+
+  const matchedRows = [];
+  data.forEach(function(row, i) {
+    if (String(row[colMap['Submission ID']] || '').trim() === String(payload.submissionId).trim()) {
+      matchedRows.push({ rowNumber: i + 2, row: row });
+    }
+  });
+
+  if (!matchedRows.length) {
+    throw new Error('Submission not found.');
+  }
+
+  const first = matchedRows[0].row;
+  const specialistEmail = normalize_(first[colMap['Specialist Email']]);
+  const oldStatus = String(first[colMap['Status']] || 'Pending').trim();
+
+  if (specialistEmail !== userEmail) {
+    throw new Error('You do not have access to edit this report.');
+  }
+
+  if (oldStatus === 'Approved') {
+    throw new Error('Approved reports can no longer be edited.');
+  }
+
+  const newStatus = 'Pending';
+  const isResubmission = oldStatus === 'Denied';
+
+  rewriteSubmissionRows_(
+    sheet,
+    colMap,
+    matchedRows,
+    payload,
+    newStatus,
+    '',
+    '',
+    ''
+  );
+
+  if (isResubmission) {
+    notifySupervisorsOfSubmission_(payload, userEmail, true);
+  }
+
+  return {
+  success: true,
+  message: isResubmission
+    ? 'Report updated and resubmitted successfully.'
+    : 'Report updated successfully.',
+  };
+}
+
+function buildSubmissionDetailsFromRows_(matches, colMap) {
+  const first = matches[0];
+
+  return sanitizeSubmissionDetails_({
+    submissionId: String(first[colMap['Submission ID']] || '').trim(),
+    timestamp: first[colMap['Timestamp']],
+    specialistEmail: String(first[colMap['Specialist Email']] || '').trim(),
+    mentorName: String(first[colMap['Mentor Name']] || '').trim(),
+    memberName: String(first[colMap['Member Name']] || '').trim(),
+    dddId: getCellByHeader_(first, colMap, 'DDD-ID'),
+    service: String(first[colMap['Service']] || '').trim(),
+    date: first[colMap['Date']],
+    startTime: String(first[colMap['Start Time']] || '').trim(),
+    endTime: String(first[colMap['End Time']] || '').trim(),
+    units: first[colMap['Units']],
+    serviceLocation: String(first[colMap['Service Location']] || '').trim(),
+    ispOutcome: String(first[colMap['ISP Outcome']] || '').trim(),
+    medicationAdministered: String(first[colMap['Medication Administered']] || '').trim(),
+    signature: String(first[colMap['Signature']] || '').trim(),
+    status: String(first[colMap['Status']] || 'Pending').trim(),
+    supervisorName: String(first[colMap['Supervisor Name']] || '').trim(),
+    supervisorComment: String(first[colMap['Supervisor Comment']] || '').trim(),
+    reviewedAt: first[colMap['Reviewed At']],
+    tasks: matches.map(function(row) {
+      return {
+        taskNumber: row[colMap['Task Number']],
+        location: String(row[colMap['Task Location']] || '').trim(),
+        activity: String(row[colMap['Activity']] || '').trim(),
+        taskCategory: String(row[colMap['Task Category']] || '').trim(),
+        promptLevel: String(row[colMap['Prompt Level']] || '').trim(),
+        strategy: String(row[colMap['Strategy']] || '').trim(),
+        notes: String(row[colMap['Notes']] || '').trim()
+      };
+    })
+  });
+}
+
+function getSupervisorReports(userEmail, page, searchTerm) {
+  userEmail = normalize_(userEmail);
+  const context = getSupervisorContextByEmail_(userEmail);
+
+  if (!context.isSupervisor) {
+    throw new Error('You are not assigned as a supervisor.');
+  }
+
+  const allowedCenters = context.centers.map(normalize_);
+
+  const ss = getAppSpreadsheet_();
+  const sheet = getOrCreateSubmissionsSheet_(ss);
+  const values = sheet.getDataRange().getValues();
+
+  if (values.length < 2) {
+    return {
+      items: [],
+      detailsMap: {},
+      total: 0,
+      page: page || 1,
+      totalPages: 1,
+      pageSize: 5,
+      hasPrev: false,
+      hasNext: false
+    };
+  }
+
+  const headers = values[0];
+  const data = values.slice(1);
+  const colMap = mapHeaders_(headers);
+
+  const groupedRows = {};
+
+  data.forEach(function(row) {
+    const submissionId = String(row[colMap['Submission ID']] || '').trim();
+    if (!submissionId) return;
+
+    const center = String(row[colMap['Service Location']] || '').trim();
+    if (!allowedCenters.includes(normalize_(center))) return;
+
+    const memberName = String(row[colMap['Member Name']] || '').trim();
+
+    if (searchTerm) {
+      const term = normalize_(searchTerm);
+      if (!normalize_(memberName).includes(term)) return;
+    }
+
+    if (!groupedRows[submissionId]) {
+      groupedRows[submissionId] = [];
+    }
+
+    groupedRows[submissionId].push(row);
+  });
+
+  const allDetails = Object.keys(groupedRows).map(function(submissionId) {
+    return buildSubmissionDetailsFromRows_(groupedRows[submissionId], colMap);
+  });
+
+  allDetails.sort(function(a, b) {
+    return String(b.timestamp || '').localeCompare(String(a.timestamp || ''));
+  });
+
+  const detailsMap = {};
+
+  allDetails.forEach(function(report) {
+    detailsMap[report.submissionId] = report;
+  });
+
+  const items = allDetails.map(function(report) {
+    return {
+      submissionId: report.submissionId,
+      timestamp: report.timestamp,
+      memberName: report.memberName,
+      dddId: report.dddId,
+      mentorName: report.mentorName,
+      service: report.service,
+      date: report.date,
+      serviceLocation: report.serviceLocation,
+      status: report.status
+    };
+  });
+
+  const result = {
+    items: items,
+    detailsMap: detailsMap,
+    total: items.length,
+    page: 1,
+    totalPages: Math.max(1, Math.ceil(items.length / 5)),
+    pageSize: 5,
+    hasPrev: false,
+    hasNext: items.length > 5
+  };
+
+return result;
+}
+
+function getSupervisorReportDetails(userEmail, submissionId) {
+  userEmail = normalize_(userEmail);
+  const context = getSupervisorContextByEmail_(userEmail);
+
+  if (!context.isSupervisor) {
+    throw new Error('You are not assigned as a supervisor.');
+  }
+
+  const details = getSubmissionDetailsInternal_(submissionId);
+  if (!context.centers.map(normalize_).includes(normalize_(details.serviceLocation))) {
+    throw new Error('You do not have access to this report.');
+  }
+
+  return sanitizeSubmissionDetails_(details);
+}
+
+function askGeminiForSupervisorReview(userEmail, submissionId, supervisorQuestion) {
+  userEmail = normalize_(userEmail);
+
+  const context = getSupervisorContextByEmail_(userEmail);
+  if (!context.isSupervisor) {
+    throw new Error('You are not assigned as a supervisor.');
+  }
+
+  const details = getSubmissionDetailsInternal_(submissionId);
+
+  if (!context.centers.map(normalize_).includes(normalize_(details.serviceLocation))) {
+    throw new Error('You do not have access to this report.');
+  }
+
+  const prompt = buildGeminiSupervisorPrompt_(details, supervisorQuestion);
+  return cleanGeminiReviewOutput_(callGemini_(prompt));
+}
+
+function cleanGeminiReviewOutput_(text) {
+  text = String(text || '').trim();
+
+  if (!text) {
+    return '';
+  }
+
+  const lines = text.split('\n');
+  const seen = {};
+  const cleaned = [];
+
+  lines.forEach(function(line) {
+    const originalLine = String(line || '').trim();
+
+    if (!originalLine) {
+      cleaned.push('');
+      return;
+    }
+
+    let normalized = originalLine
+      .toLowerCase()
+      .replace(/^\d+[\.\)]\s*/, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    normalized = normalized
+      .replace(/"[^"]+"/g, '"WORD"')
+      .replace(/activity note|bathroom section|creative workshop.*activity note|at the end of the day/gi, 'SECTION');
+
+    if (seen[normalized]) {
+      return;
+    }
+
+    seen[normalized] = true;
+    cleaned.push(originalLine);
+  });
+
+  return cleaned.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+function buildGeminiSupervisorPrompt_(details, supervisorQuestion) {
+  const question = String(supervisorQuestion || '').trim();
+
+  const taskText = (details.tasks || [])
+    .map(function(task, index) {
+      return [
+        'Activity ' + (index + 1),
+        'Activity Name: ' + safeGeminiText_(task.activity),
+        'Task Category: ' + safeGeminiText_(task.taskCategory),
+        'Prompt Level Recorded: ' + safeGeminiText_(task.promptLevel),
+        'Strategy: ' + safeGeminiText_(task.strategy),
+        'Activity Note: ' + safeGeminiText_(task.notes)
+      ].join('\n');
+    })
+    .join('\n\n');
+
+  return `
+Prompt Title:
+Quality Assurance Auditor for Specialized Care Activity Notes
+
+ROLE AND OBJECTIVE:
+You are a Quality Assurance Auditor reviewing specialized care Activity Notes.
+
+Your job is to check whether the report:
+- follows "Show, Don't Tell"
+- follows the required chronological structure
+- avoids prohibited vocabulary
+- clearly implies prompt level without over-labeling
+- contains clear, grammatical, coherent documentation
+- meets approval standards
+
+GLOBAL RED FLAG VOCABULARY:
+
+Flag for revision if these appear:
+
+Educational jargon:
+lesson
+class
+instruction
+teacher
+student
+
+Replace with:
+activity
+session
+
+Support verbs:
+supported
+assisted
+guided
+
+These are only acceptable when connected to a clear physical action.
+
+Acceptable:
+"I held the pizza cutter at a 45-degree angle to slice the crust, which assisted the member in consuming their meal."
+
+Acceptable:
+"To support the member's motor development, I placed my hand under their elbow to stabilize their grip while they poured the water."
+
+Unacceptable:
+"I assisted the member with lunch."
+
+Independence language:
+independent
+independently
+
+Bathroom red flag words:
+scheduled
+structured
+routine
+
+Grammar and cohesion:
+Sentences must be clear, grammatically correct, and coherent.
+
+REQUIRED STRUCTURE:
+Check whether the note follows this order:
+
+1. Arrival
+2. Activity 1
+3. Activity 2
+4. Lunch
+5. Activity 3 optional
+6. Snack optional
+7. Bathroom Break
+8. Departure
+
+Note:
+Lunch may also come after Activity 1.
+
+SECTION REQUIREMENTS:
+
+Arrival:
+Must be first-person.
+Must describe:
+- mood
+- greeting
+- belongings
+- transition into setting
+
+Lunch:
+Must be first-person.
+Must describe:
+- food choice
+- hygiene practices
+- preparation or modifications
+- pacing reminders
+- support given
+- cleanup
+
+Departure:
+Must be first-person.
+Must describe:
+- packing belongings
+- transition to transport
+- closing summary of the day
+
+Activities:
+Each activity must be first-person and include:
+- opening description of activity
+- materials used
+- how the member chose or was encouraged to begin
+- prompt narrative
+- engagement and response
+- optional skill connection
+
+Prompt Narrative Rules:
+Prompt level must be implied through description.
+
+Avoid vague phrases like:
+"verbally prompted"
+
+Direct Verbal:
+Does not need exact quotes.
+Words like told, explained, mentioned are acceptable.
+
+Indirect Verbal:
+Should appear as questions, suggestions, or non-direct verbal cues.
+
+Bathroom Break:
+Must NOT use first-person pronoun "I".
+Tone must be clinical and dignified.
+Must include:
+- movement to restroom
+- clothing adjustment
+- privacy
+- toileting process if included
+- hygiene practices
+
+Must NOT include:
+scheduled
+structured
+routine
+
+REPETITION CHECK:
+Check for:
+- word-for-word repetition
+- repeated paragraphs
+- repeated sentences in a row
+- duplicated wording across sections
+
+ADDITIONAL VALIDATION:
+- Mentor name must match signature exactly.
+- Highlight any behavior concerns such as aggression, non-participation, odd behavior, refusal, escalation, withdrawal, or unusual conduct.
+- Highlight medication administered.
+
+IMPORTANT OUTPUT RULES:
+Do not repeat the same violation multiple times.
+If the same issue appears many times, summarize it once and include occurrence count.
+Maximum 8 error summary points.
+Every error must be a complete sentence.
+Do not end with incomplete sentences.
+
+OUTPUT EXACTLY IN THIS FORMAT:
+
+Status: APPROVED or REVISION NEEDED
+
+Prompt Level Assessment:
+Activity 1: Very Good / Good / Normal / Bad / Very Bad
+Activity 2: Very Good / Good / Normal / Bad / Very Bad
+Activity 3: Very Good / Good / Normal / Bad / Very Bad
+Other Task Sections: Very Good / Good / Normal / Bad / Very Bad
+
+Error Summary:
+- List each unique violation clearly and specifically.
+- Include banned words, structure issues, weak prompt implication, repetition, grammar/cohesion issues, behavior concerns, medication notes, and mentor/signature mismatch if present.
+
+Behavior / Medication Notes:
+- Mention any aggression, non-participation, odd behavior, or medication administered.
+- If none are present, say "No behavior or medication concern identified."
+
+Supervisor Follow-up Question:
+${question || 'None'}
+
+REPORT DATA:
+
+Member:
+${safeGeminiText_(details.memberName)}
+
+DDD-ID:
+${safeGeminiText_(details.dddId)}
+
+Mentor:
+${safeGeminiText_(details.mentorName)}
+
+Signature:
+${safeGeminiText_(details.signature)}
+
+Service:
+${safeGeminiText_(details.service)}
+
+Date:
+${safeGeminiText_(formatDateValue_(details.date))}
+
+Medication Administered:
+${safeGeminiText_(details.medicationAdministered)}
+
+ISP Outcome:
+${safeGeminiText_(details.ispOutcome)}
+
+Tasks:
+${taskText}
+`;
+}
+
+function safeGeminiText_(value) {
+  const text = String(value || '').trim();
+  return text || '[Not provided]';
+}
+
+function callGemini_(prompt) {
+  const apiKey = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
+
+  if (!apiKey) {
+    throw new Error('Gemini API key is missing. Add GEMINI_API_KEY in Script Properties.');
+  }
+
+  const model = 'gemini-2.5-flash-lite';
+  const url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
+    model +
+    ':generateContent?key=' +
+    encodeURIComponent(apiKey);
+
+  const payload = {
+    contents: [
+      {
+        parts: [
+          {
+            text: prompt
+          }
+        ]
+      }
+    ],
+    generationConfig: {
+      temperature: 0.1,
+      maxOutputTokens: 2200
+    }
+  };
+
+  const response = UrlFetchApp.fetch(url, {
+    method: 'post',
+    contentType: 'application/json',
+    payload: JSON.stringify(payload),
+    muteHttpExceptions: true
+  });
+
+  const statusCode = response.getResponseCode();
+  const text = response.getContentText();
+  const json = JSON.parse(text);
+
+  if (statusCode < 200 || statusCode >= 300) {
+    throw new Error(
+      json.error && json.error.message
+        ? json.error.message
+        : 'Gemini request failed.'
+    );
+  }
+
+  return json.candidates &&
+    json.candidates[0] &&
+    json.candidates[0].content &&
+    json.candidates[0].content.parts &&
+    json.candidates[0].content.parts[0]
+    ? json.candidates[0].content.parts[0].text
+    : 'Gemini returned no review text.';
+}
+
+function updateSupervisorReport(userEmail, payload) {
+  validateReportPayload_(payload);
+
+  if (!payload.submissionId) {
+    throw new Error('Submission ID is required.');
+  }
+
+  userEmail = normalize_(userEmail);
+  const context = getSupervisorContextByEmail_(userEmail);
+
+  if (!context.isSupervisor) {
+    throw new Error('You are not assigned as a supervisor.');
+  }
+
+  const ss = getAppSpreadsheet_();
+  const sheet = getOrCreateSubmissionsSheet_(ss);
+  const values = sheet.getDataRange().getValues();
+
+  if (values.length < 2) {
+    throw new Error('No submissions found.');
+  }
+
+  const headers = values[0];
+  const colMap = mapHeaders_(headers);
+  const data = values.slice(1);
+
+  const matchedRows = [];
+  data.forEach(function(row, i) {
+    if (String(row[colMap['Submission ID']] || '').trim() === String(payload.submissionId).trim()) {
+      matchedRows.push({ rowNumber: i + 2, row: row });
+    }
+  });
+
+  if (!matchedRows.length) {
+    throw new Error('Submission not found.');
+  }
+
+  const first = matchedRows[0].row;
+  const center = normalize_(first[colMap['Service Location']]);
+  const status = String(first[colMap['Status']] || 'Pending').trim();
+
+  if (!context.centers.map(normalize_).includes(center)) {
+    throw new Error('You do not have access to edit this report.');
+  }
+
+  rewriteSubmissionRows_(
+    sheet,
+    colMap,
+    matchedRows,
+    payload,
+    status,
+    String(first[colMap['Supervisor Name']] || ''),
+    String(first[colMap['Supervisor Comment']] || ''),
+    first[colMap['Reviewed At']]
+  );
+
+  CacheService
+  .getScriptCache()
+  .removeAll([
+    'sup_' +
+      normalize_(userEmail)
+  ]);
+
+  return {
+    success: true,
+    message: 'Report updated successfully.',
+  };
+}
+
+function reviewSubmission(userEmail, submissionId, status, comment) {
+  if (!submissionId) {
+    throw new Error('Submission ID is required.');
+  }
+
+  if (!['Approved', 'Denied'].includes(status)) {
+    throw new Error('Invalid status.');
+  }
+
+  if (status === 'Denied' && !String(comment || '').trim()) {
+    throw new Error('Supervisor comment is required when denying a note.');
+  }
+
+  userEmail = normalize_(userEmail);
+  const context = getSupervisorContextByEmail_(userEmail);
+
+  if (!context.isSupervisor) {
+    throw new Error('You are not assigned as a supervisor.');
+  }
+
+  const submissionDetails = getSubmissionDetailsInternal_(submissionId);
+
+  if (!context.centers.map(normalize_).includes(normalize_(submissionDetails.serviceLocation))) {
+    throw new Error('You do not have access to review this report.');
+  }
+
+  const ss = getAppSpreadsheet_();
+  const sheet = getOrCreateSubmissionsSheet_(ss);
+  const values = sheet.getDataRange().getValues();
+
+  if (values.length < 2) {
+    throw new Error('No submissions found.');
+  }
+
+  const headers = values[0];
+  const colMap = mapHeaders_(headers);
+  const data = values.slice(1);
+
+  let found = false;
+
+  const reviewedAt = new Date();
+  const updates = [];
+  
+  data.forEach(function(row, i) {
+    if (String(row[colMap['Submission ID']] || '').trim() === String(submissionId).trim()) {
+      updates.push(i + 2);
+    }
+  });
+  
+  if (!updates.length) {
+    throw new Error('Submission not found.');
+  }
+  
+  updates.forEach(function(rowNumber) {
+    sheet.getRange(rowNumber, colMap['Status'] + 1, 1, 4).setValues([[
+     status,
+     context.name || context.email,
+     comment || '',
+     reviewedAt
+   ]]);
+  });
+  
+  found = true;
+
+  if (!found) {
+    throw new Error('Submission not found.');
+  }
+
+  //notifySpecialistOfReview_(submissionDetails.specialistEmail, submissionDetails, status, comment);
+
+  CacheService.getScriptCache().remove('dashboard_all');
+
+  return {
+  success: true,
+  message: status === 'Approved'
+    ? 'Report approved successfully. You may now download the PDF separately.'
+    : 'Report denied successfully.',
+  pdfInfo: null
+};
+}
+
+function saveStandaloneSupervisorComment(userEmail, submissionId, comment) {
+  if (!submissionId) {
+    throw new Error('Submission ID is required.');
+  }
+
+  userEmail = normalize_(userEmail);
+  const context = getSupervisorContextByEmail_(userEmail);
+
+  if (!context.isSupervisor) {
+    throw new Error('You are not assigned as a supervisor.');
+  }
+
+  const ss = getAppSpreadsheet_();
+  const sheet = getOrCreateSubmissionsSheet_(ss);
+  const values = sheet.getDataRange().getValues();
+
+  if (values.length < 2) {
+    throw new Error('No submissions found.');
+  }
+
+  const headers = values[0];
+  const colMap = mapHeaders_(headers);
+  const data = values.slice(1);
+
+  const rowsToUpdate = [];
+
+  data.forEach(function(row, i) {
+    if (String(row[colMap['Submission ID']] || '').trim() === String(submissionId).trim()) {
+      rowsToUpdate.push(i + 2);
+    }
+  });
+
+  if (!rowsToUpdate.length) {
+    throw new Error('Submission not found.');
+  }
+
+  rowsToUpdate.forEach(function(rowNumber) {
+    sheet.getRange(rowNumber, colMap['Supervisor Name'] + 1).setValue(context.name || context.email);
+    sheet.getRange(rowNumber, colMap['Supervisor Comment'] + 1).setValue(comment || '');
+  });
+
+  return {
+    success: true,
+    message: 'Supervisor comment saved successfully.'
+  };
+}
+
+function deleteSupervisorReport(userEmail, submissionId) {
+  if (!submissionId) {
+    throw new Error('Submission ID is required.');
+  }
+
+  userEmail = normalize_(userEmail);
+  const context = getSupervisorContextByEmail_(userEmail);
+
+  if (!context.isSupervisor) {
+    throw new Error('You are not assigned as a supervisor.');
+  }
+
+  const details = getSubmissionDetailsInternal_(submissionId);
+
+  if (!context.centers.map(normalize_).includes(normalize_(details.serviceLocation))) {
+    throw new Error('You do not have access to delete this report.');
+  }
+
+  const ss = getAppSpreadsheet_();
+  const sheet = getOrCreateSubmissionsSheet_(ss);
+  const values = sheet.getDataRange().getValues();
+
+  if (values.length < 2) {
+    throw new Error('No submissions found.');
+  }
+
+  const headers = values[0];
+  const colMap = mapHeaders_(headers);
+  const data = values.slice(1);
+
+  const rowsToDelete = [];
+
+  data.forEach(function(row, i) {
+    if (String(row[colMap['Submission ID']] || '').trim() === String(submissionId).trim()) {
+      rowsToDelete.push(i + 2);
+    }
+  });
+
+  if (!rowsToDelete.length) {
+    throw new Error('Submission not found.');
+  }
+
+  for (var i = rowsToDelete.length - 1; i >= 0; i--) {
+    sheet.deleteRow(rowsToDelete[i]);
+  }
+
+  CacheService.getScriptCache().remove('dashboard_all');
+
+  return {
+    success: true,
+    message: 'Report deleted successfully.'
+  };
+}
+
+function getSubmissionDetailsInternal_(submissionId) {
+  const ss = getAppSpreadsheet_();
+  const sheet = getOrCreateSubmissionsSheet_(ss);
+  const values = sheet.getDataRange().getValues();
+
+  if (values.length < 2) {
+    throw new Error('No submissions found.');
+  }
+
+  const headers = values[0];
+  const data = values.slice(1);
+  const colMap = mapHeaders_(headers);
+
+  const matches = data.filter(function(row) {
+    return String(row[colMap['Submission ID']] || '').trim() === String(submissionId).trim();
+  });
+
+  if (!matches.length) {
+    throw new Error('Submission not found.');
+  }
+
+  const first = matches[0];
+
+  return {
+    submissionId: String(first[colMap['Submission ID']] || '').trim(),
+    timestamp: first[colMap['Timestamp']],
+    specialistEmail: String(first[colMap['Specialist Email']] || '').trim(),
+    mentorName: String(first[colMap['Mentor Name']] || '').trim(),
+    memberName: String(first[colMap['Member Name']] || '').trim(),
+    dddId: getCellByHeader_(first, colMap, 'DDD-ID'),
+    service: String(first[colMap['Service']] || '').trim(),
+    date: first[colMap['Date']],
+    startTime: String(first[colMap['Start Time']] || '').trim(),
+    endTime: String(first[colMap['End Time']] || '').trim(),
+    units: first[colMap['Units']],
+    serviceLocation: String(first[colMap['Service Location']] || '').trim(),
+    ispOutcome: String(first[colMap['ISP Outcome']] || '').trim(),
+    medicationAdministered: String(first[colMap['Medication Administered']] || '').trim(),
+    signature: String(first[colMap['Signature']] || '').trim(),
+    status: String(first[colMap['Status']] || 'Pending').trim(),
+    supervisorName: String(first[colMap['Supervisor Name']] || '').trim(),
+    supervisorComment: String(first[colMap['Supervisor Comment']] || '').trim(),
+    reviewedAt: first[colMap['Reviewed At']],
+    tasks: matches.map(function(row) {
+      return {
+        taskNumber: row[colMap['Task Number']],
+        location: String(row[colMap['Task Location']] || '').trim(),
+        activity: String(row[colMap['Activity']] || '').trim(),
+        taskCategory: String(row[colMap['Task Category']] || '').trim(),
+        promptLevel: String(row[colMap['Prompt Level']] || '').trim(),
+        strategy: String(row[colMap['Strategy']] || '').trim(),
+        notes: String(row[colMap['Notes']] || '').trim()
+      };
+    })
+  };
+}
+
+function rewriteSubmissionRows_(sheet, colMap, matchedRows, payload, status, supervisorName, supervisorComment, reviewedAt) {
+  const existingCount = matchedRows.length;
+  const newCount = payload.tasks.length;
+  const countToRewrite = Math.min(existingCount, newCount);
+
+  for (var i = 0; i < countToRewrite; i++) {
+    const rowNumber = matchedRows[i].rowNumber;
+    const row = buildSubmissionRow_(colMap, {
+      submissionId: payload.submissionId,
+      timestamp: matchedRows[i].row[colMap['Timestamp']],
+      specialistEmail: matchedRows[i].row[colMap['Specialist Email']],
+      mentorName: payload.mentorName,
+      memberName: payload.memberName,
+      dddId: payload.dddId,
+      service: payload.service,
+      date: payload.date,
+      startTime: payload.startTime,
+      endTime: payload.endTime,
+      units: payload.units,
+      serviceLocation: payload.serviceLocation,
+      ispOutcome: payload.ispOutcome,
+      medicationAdministered: payload.medicationAdministered,
+      signature: payload.signature,
+      taskNumber: i + 1,
+      taskLocation: payload.tasks[i].location,
+      activity: payload.tasks[i].activity,
+      taskCategory: payload.tasks[i].taskCategory,
+      promptLevel: payload.tasks[i].promptLevel,
+      strategy: payload.tasks[i].strategy,
+      notes: payload.tasks[i].notes,
+      status: status,
+      supervisorName: supervisorName,
+      supervisorComment: supervisorComment,
+      reviewedAt: reviewedAt
+    });
+
+    sheet.getRange(rowNumber, 1, 1, row.length).setValues([row]);
+  }
+
+  if (newCount > existingCount) {
+    for (var j = existingCount; j < newCount; j++) {
+      const template = matchedRows[0].row;
+      const rowToAppend = buildSubmissionRow_(colMap, {
+        submissionId: payload.submissionId,
+        timestamp: template[colMap['Timestamp']],
+        specialistEmail: template[colMap['Specialist Email']],
+        mentorName: payload.mentorName,
+        memberName: payload.memberName,
+        dddId: payload.dddId,
+        service: payload.service,
+        date: payload.date,
+        startTime: payload.startTime,
+        endTime: payload.endTime,
+        units: payload.units,
+        serviceLocation: payload.serviceLocation,
+        ispOutcome: payload.ispOutcome,
+        medicationAdministered: payload.medicationAdministered,
+        signature: payload.signature,
+        taskNumber: j + 1,
+        taskLocation: payload.tasks[j].location,
+        activity: payload.tasks[j].activity,
+        taskCategory: payload.tasks[j].taskCategory,
+        promptLevel: payload.tasks[j].promptLevel,
+        strategy: payload.tasks[j].strategy,
+        notes: payload.tasks[j].notes,
+        status: status,
+        supervisorName: supervisorName,
+        supervisorComment: supervisorComment,
+        reviewedAt: reviewedAt
+      });
+
+      sheet.appendRow(rowToAppend);
+    }
+  }
+
+  if (newCount < existingCount) {
+    for (var k = existingCount - 1; k >= newCount; k--) {
+      sheet.deleteRow(matchedRows[k].rowNumber);
+    }
+  }
+}
+
+function buildSubmissionRow_(colMap, data) {
+  const row = new Array(Object.keys(colMap).length).fill('');
+
+  row[colMap['Submission ID']] = data.submissionId || '';
+  row[colMap['Timestamp']] = data.timestamp || '';
+  row[colMap['Specialist Email']] = data.specialistEmail || '';
+  row[colMap['Mentor Name']] = data.mentorName || '';
+  row[colMap['Member Name']] = data.memberName || '';
+  if (colMap['DDD-ID'] !== undefined) {
+    row[colMap['DDD-ID']] = data.dddId || '';
+  }
+  row[colMap['Service']] = data.service || '';
+  row[colMap['Date']] = data.date || '';
+  row[colMap['Start Time']] = data.startTime || '';
+  row[colMap['End Time']] = data.endTime || '';
+  row[colMap['Units']] = data.units || '';
+  row[colMap['Service Location']] = data.serviceLocation || '';
+  row[colMap['ISP Outcome']] = data.ispOutcome || '';
+  row[colMap['Medication Administered']] = data.medicationAdministered || '';
+  row[colMap['Signature']] = data.signature || '';
+  row[colMap['Task Number']] = data.taskNumber || '';
+  row[colMap['Task Location']] = data.taskLocation || '';
+  row[colMap['Activity']] = data.activity || '';
+  row[colMap['Task Category']] = data.taskCategory || '';
+  row[colMap['Prompt Level']] = data.promptLevel || '';
+  row[colMap['Strategy']] = data.strategy || '';
+  row[colMap['Notes']] = data.notes || '';
+  row[colMap['Status']] = data.status || 'Pending';
+  row[colMap['Supervisor Name']] = data.supervisorName || '';
+  row[colMap['Supervisor Comment']] = data.supervisorComment || '';
+  row[colMap['Reviewed At']] = data.reviewedAt || '';
+
+  return row;
+}
+
+function getOrCreateSubmissionsSheet_(ss) {
+  let sheet = ss.getSheetByName('Submissions');
+  if (!sheet) {
+    throw new Error('Submissions sheet not found.');
+  }
+
+  const requiredHeaders = getRequiredSubmissionHeaders_();
+
+  // First-time setup only. This does not run when existing rows are present.
+  if (sheet.getLastRow() === 0 || sheet.getLastColumn() === 0) {
+    sheet.getRange(1, 1, 1, requiredHeaders.length).setValues([requiredHeaders]);
+    return sheet;
+  }
+
+  // Existing sheet safety rule:
+  // never clear, delete, reorder, or insert columns in the middle.
+  // If a required header is missing, append it to the far right only.
+  const currentHeaders = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0]
+    .map(function(header) {
+      return String(header || '').trim();
+    });
+
+  requiredHeaders.forEach(function(header) {
+    if (!currentHeaders.includes(header)) {
+      sheet.getRange(1, sheet.getLastColumn() + 1).setValue(header);
+      currentHeaders.push(header);
+    }
+  });
+
+  return sheet;
+}
+
+function getRequiredSubmissionHeaders_() {
+  return [
+    'Submission ID',
+    'Timestamp',
+    'Specialist Email',
+    'Mentor Name',
+    'Member Name',
+    'DDD-ID',
+    'Service',
+    'Date',
+    'Start Time',
+    'End Time',
+    'Units',
+    'Service Location',
+    'ISP Outcome',
+    'Medication Administered',
+    'Signature',
+    'Task Number',
+    'Task Location',
+    'Activity',
+    'Task Category',
+    'Prompt Level',
+    'Strategy',
+    'Notes',
+    'Status',
+    'Supervisor Name',
+    'Supervisor Comment',
+    'Reviewed At'
+  ];
+}
+
+function getHeaderMap_(sheet) {
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  return mapHeaders_(headers);
+}
+
+function mapHeaders_(headers) {
+  const map = {};
+  headers.forEach(function(header, index) {
+    const key = String(header || '').trim();
+    if (key && map[key] === undefined) {
+      map[key] = index;
+    }
+  });
+  return map;
+}
+
+function getCellByHeader_(row, colMap, headerName) {
+  return colMap[headerName] !== undefined ? String(row[colMap[headerName]] || '').trim() : '';
+}
+
+function getCurrentUserEmail_() {
+  return normalize_(Session.getActiveUser().getEmail());
+}
+
+function getSupervisorContextByEmail_(email) {
+  const ss = getAppSpreadsheet_();
+  const sheet = ss.getSheetByName('Supervisors');
+  email = normalize_(email);
+
+  if (!sheet) {
+    return {
+      isSupervisor: false,
+      email: email,
+      name: '',
+      centers: []
+    };
+  }
+
+  const rows = getDataRows_(sheet);
+  const matches = rows.filter(function(row) {
+    return normalize_(row[0]) === email;
+  });
+
+  return {
+    isSupervisor: matches.length > 0,
+    email: email,
+    name: matches.length ? String(matches[0][1] || '').trim() : '',
+    centers: matches.map(function(row) {
+      return String(row[2] || '').trim();
+    }).filter(Boolean)
+  };
+}
+
+function createSubmissionId_() {
+  return 'SUB-' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyyMMdd-HHmmss') + '-' + Math.floor(Math.random() * 1000);
+}
+
+function paginateReports_(reports, page) {
+  const pageSize = 5;
+  const currentPage = Math.max(1, parseInt(page || 1, 10));
+  const total = reports.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const start = (safePage - 1) * pageSize;
+  const items = reports.slice(start, start + pageSize);
+
+  return {
+    items: items,
+    total: total,
+    page: safePage,
+    totalPages: totalPages,
+    pageSize: pageSize,
+    hasPrev: safePage > 1,
+    hasNext: safePage < totalPages
+  };
+}
+
+function emptyPagedResult_(page) {
+  return {
+    items: [],
+    total: 0,
+    page: page || 1,
+    totalPages: 1,
+    pageSize: 5,
+    hasPrev: false,
+    hasNext: false
+  };
+}
+
+function validateReportPayload_(payload) {
+  if (!payload.memberName) throw new Error('Member Name is required.');
+  if (!payload.mentorName) throw new Error('Mentor Name is required.');
+  if (!payload.service) throw new Error('Service is required.');
+  if (!payload.date) throw new Error('Date is required.');
+  if (!payload.startTime) throw new Error('Start Time is required.');
+  if (!payload.endTime) throw new Error('End Time is required.');
+  if (!payload.units) throw new Error('Units is required.');
+  if (!payload.serviceLocation) throw new Error('Service Location is required.');
+  if (!payload.medicationAdministered) throw new Error('Medication Administered is required.');
+
+  if (!Array.isArray(payload.tasks) || payload.tasks.length === 0) {
+    throw new Error('At least one task is required.');
+  }
+
+  payload.tasks.forEach(function(task, index) {
+    const n = index + 1;
+    if (!task.location) throw new Error('Task ' + n + ': Location is required.');
+    if (!task.activity) throw new Error('Task ' + n + ': Activity is required.');
+    if (!task.promptLevel) throw new Error('Task ' + n + ': Prompt Level is required.');
+
+    if (payload.service !== 'LOL' && !task.strategy) {
+      throw new Error('Task ' + (index + 1) + ': Strategy is required.');
+    }
+  });
+}
+
+function getSingleColumnValues_(sheet, columnNumber) {
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  return sheet.getRange(2, columnNumber, sheet.getLastRow() - 1, 1)
+    .getValues()
+    .flat()
+    .map(function(v) { return String(v || '').trim(); })
+    .filter(Boolean);
+}
+
+function getMemberDddIdMap_(sheet) {
+  if (!sheet || sheet.getLastRow() < 2) return {};
+
+  const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, Math.max(2, sheet.getLastColumn())).getValues();
+  const map = {};
+
+  rows.forEach(function(row) {
+    const memberName = String(row[0] || '').trim();
+    const dddId = String(row[1] || '').trim();
+    if (memberName) {
+      map[memberName] = dddId;
+    }
+  });
+
+  return map;
+}
+
+function getDataRows_(sheet) {
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  const values = sheet.getDataRange().getValues();
+  return values.slice(1).filter(function(row) {
+    return row.some(function(cell) {
+      return String(cell || '').trim() !== '';
+    });
+  });
+}
+
+function normalize_(value) {
+  return String(value || '').trim().toLowerCase();
+}
+
+function testGetMyReportsDirect() {
+  const email = getCurrentUserEmail_();
+  return getMyReports(email, 1, '');
+}
+
+function testGetSupervisorReportsDirect() {
+  const email = getCurrentUserEmail_();
+  return getSupervisorReports(email, 1, '');
+}
+
+function formatDateValue_(value) {
+  if (!value) return '';
+  try {
+    const d = new Date(value);
+    if (isNaN(d.getTime())) return String(value);
+    return Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  } catch (e) {
+    return String(value);
+  }
+}
+
+function normalizeDisplayTime_(value) {
+  if (value === null || value === undefined || value === '') return '';
+
+  // If Apps Script gives a Date object
+  if (Object.prototype.toString.call(value) === '[object Date]' && !isNaN(value.getTime())) {
+    return Utilities.formatDate(value, Session.getScriptTimeZone(), 'h:mm a');
+  }
+
+  const s = String(value).trim();
+  if (!s) return '';
+
+  // Already in display format like 9:00 AM
+  let match = s.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (match) {
+    return parseInt(match[1], 10) + ':' + match[2] + ' ' + match[3].toUpperCase();
+  }
+
+  // Time-like text such as 10:30:00
+  match = s.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+  if (match) {
+    let hours = parseInt(match[1], 10);
+    const minutes = match[2];
+    const ampm = hours >= 12 ? 'PM' : 'AM';
+    hours = hours % 12;
+    if (hours === 0) hours = 12;
+    return hours + ':' + minutes + ' ' + ampm;
+  }
+
+  // Last resort: if it contains a time like "... 10:30:00 ..."
+  match = s.match(/(\d{1,2}):(\d{2})(?::\d{2})?/);
+  if (match) {
+    let hours = parseInt(match[1], 10);
+    const minutes = match[2];
+    const ampm = hours >= 12 ? 'PM' : 'AM';
+    hours = hours % 12;
+    if (hours === 0) hours = 12;
+    return hours + ':' + minutes + ' ' + ampm;
+  }
+
+  return s;
+}
+
+function sanitizeSubmissionDetails_(details) {
+  return {
+    submissionId: String(details.submissionId || ''),
+    timestamp: formatDateValue_(details.timestamp),
+    specialistEmail: String(details.specialistEmail || ''),
+    mentorName: String(details.mentorName || ''),
+    memberName: String(details.memberName || ''),
+    dddId: String(details.dddId || ''),
+    service: String(details.service || ''),
+    date: formatDateValue_(details.date),
+    startTime: normalizeDisplayTime_(details.startTime),
+    endTime: normalizeDisplayTime_(details.endTime),
+    units: String(details.units || ''),
+    serviceLocation: String(details.serviceLocation || ''),
+    ispOutcome: String(details.ispOutcome || ''),
+    medicationAdministered: String(details.medicationAdministered || ''),
+    signature: String(details.signature || ''),
+    status: String(details.status || ''),
+    supervisorName: String(details.supervisorName || ''),
+    supervisorComment: String(details.supervisorComment || ''),
+    reviewedAt: formatDateValue_(details.reviewedAt),
+    tasks: (details.tasks || []).map(function(task) {
+      return {
+        taskNumber: String(task.taskNumber || ''),
+        location: String(task.location || ''),
+        activity: String(task.activity || ''),
+        taskCategory: String(task.taskCategory || ''),
+        promptLevel: String(task.promptLevel || ''),
+        strategy: String(task.strategy || ''),
+        notes: String(task.notes || '')
+      };
+    })
+  };
+}
+
+function formatPdfFileDate_(value) {
+  if (!value) return '';
+  const d = new Date(value);
+  if (isNaN(d.getTime())) return String(value).replace(/\//g, '_').replace(/-/g, '_');
+  return Utilities.formatDate(d, Session.getScriptTimeZone(), 'MM_dd_yyyy');
+}
+
+function formatPdfDisplayDate_(value) {
+  if (!value) return '';
+  const d = new Date(value);
+  if (isNaN(d.getTime())) return String(value);
+  return Utilities.formatDate(d, Session.getScriptTimeZone(), 'MM/dd/yyyy');
+}
+
+function sanitizeFileName_(name) {
+  return String(name || '')
+    .replace(/[\\\/:*?"<>|#%\[\]{}]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function getPdfFolder_() {
+  if (!PDF_CONFIG.OUTPUT_FOLDER_ID || PDF_CONFIG.OUTPUT_FOLDER_ID === 'PASTE_YOUR_FOLDER_ID_HERE') {
+    throw new Error('PDF output folder ID is not configured.');
+  }
+  return DriveApp.getFolderById(PDF_CONFIG.OUTPUT_FOLDER_ID);
+}
+
+function getLogoBlob_() {
+  if (!PDF_CONFIG.LOGO_FILE_ID || PDF_CONFIG.LOGO_FILE_ID === 'PASTE_YOUR_LOGO_FILE_ID_HERE') {
+    return null;
+  }
+
+  try {
+    return DriveApp.getFileById(PDF_CONFIG.LOGO_FILE_ID).getBlob();
+  } catch (e) {
+    return null;
+  }
+}
+
+function deleteExistingPdfForSubmission_(folder, submissionId) {
+  const files = folder.getFiles();
+  while (files.hasNext()) {
+    const file = files.next();
+    const desc = file.getDescription() || '';
+    if (desc === 'submissionId:' + submissionId) {
+      file.setTrashed(true);
+    }
+  }
+}
+
+function buildPdfInfo_(file) {
+  return {
+    fileId: file.getId(),
+    fileName: file.getName(),
+    driveUrl: file.getUrl()
+  };
+}
+
+function getLogoDataUrl_() {
+  const blob = getLogoBlob_();
+  if (!blob) return '';
+
+  const contentType = blob.getContentType() || 'image/png';
+  const base64 = Utilities.base64Encode(blob.getBytes());
+
+  return 'data:' + contentType + ';base64,' + base64;
+}
+
+function findExistingPdfBySubmissionId_(submissionId) {
+  const folder = getPdfFolder_();
+  const files = folder.getFiles();
+  while (files.hasNext()) {
+    const file = files.next();
+    const desc = file.getDescription() || '';
+    if (desc === 'submissionId:' + submissionId) {
+      return file;
+    }
+  }
+  return null;
+}
+
+function getTaskCategoryFromActivity_(activityName) {
+  const ss = getAppSpreadsheet_();
+  const sheet = ss.getSheetByName('Activities');
+
+  if (!sheet || sheet.getLastRow() < 2) {
+    return '';
+  }
+
+  const rows = getDataRows_(sheet);
+  const targetActivity = normalize_(activityName);
+
+  for (var i = 0; i < rows.length; i++) {
+    const activity = normalize_(rows[i][0]);
+
+    if (activity === targetActivity) {
+      return String(rows[i][1] || '').trim();
+    }
+  }
+
+  return '';
+}
+
+function createSubmissionPdf_(submissionId) {
+  const details = sanitizeSubmissionDetails_(getSubmissionDetailsInternal_(submissionId));
+  const folder = getPdfFolder_();
+
+  const memberName = sanitizeFileName_(details.memberName || 'Report');
+  const datePart = formatPdfFileDate_(details.date || details.timestamp || new Date());
+  const pdfName = memberName + ' - ' + datePart + '.pdf';
+
+  deleteExistingPdfForSubmission_(folder, submissionId);
+
+  const template = HtmlService.createTemplateFromFile('pdf_template');
+  template.logoDataUrl = getLogoDataUrl_();
+  template.data = {
+    submissionId: submissionId,
+    memberName: details.memberName || '',
+    dddId: details.dddId || '',
+    mentorName: details.mentorName || '',
+    service: details.service || '',
+    dateOfService: formatPdfDisplayDate_(details.date || ''),
+    startTime: details.startTime || '',
+    endTime: details.endTime || '',
+    units: details.units || '',
+    program: details.serviceLocation || '',
+    ispOutcome: details.ispOutcome || '',
+    medicationAdministered: details.medicationAdministered || '',
+    signature: toSignatureCase_(details.signature || ''),
+    tasks: (details.tasks || []).map(function(task, index) {
+  const activity = task.activity || '';
+  const taskCategory = task.taskCategory || getTaskCategoryFromActivity_(activity);
+
+  return {
+    number: index + 1,
+    activity: activity,
+    taskCategory: taskCategory,
+    promptLevel: task.promptLevel || '',
+    strategy: task.strategy || '',
+    notes: task.notes || ''
+  };
+})
+  };
+
+  const htmlOutput = template.evaluate().setTitle(pdfName);
+  const pdfBlob = htmlOutput.getAs(MimeType.PDF).setName(pdfName);
+  const pdfFile = folder.createFile(pdfBlob);
+
+  pdfFile.setDescription('submissionId:' + submissionId);
+
+  return buildPdfInfo_(pdfFile);
+}
+
+function getApprovedPdfInfo_(submissionId) {
+  return createSubmissionPdf_(submissionId);
+}
+
+function getMyApprovedPdf(userEmail, submissionId) {
+  userEmail = normalize_(userEmail);
+  const details = getSubmissionDetailsInternal_(submissionId);
+
+  if (normalize_(details.specialistEmail) !== userEmail) {
+    throw new Error('You do not have access to this report.');
+  }
+
+  return getApprovedPdfInfo_(submissionId);
+}
+
+function getSupervisorApprovedPdf(userEmail, submissionId) {
+  userEmail = normalize_(userEmail);
+  const context = getSupervisorContextByEmail_(userEmail);
+
+  if (!context.isSupervisor) {
+    throw new Error('You are not assigned as a supervisor.');
+  }
+
+  const details = getSubmissionDetailsInternal_(submissionId);
+  if (!context.centers.map(normalize_).includes(normalize_(details.serviceLocation))) {
+    throw new Error('You do not have access to this report.');
+  }
+
+  return createSubmissionPdf_(submissionId);
+}
+
+function styleTable_(table) {
+  for (let r = 0; r < table.getNumRows(); r++) {
+    const row = table.getRow(r);
+    const leftCell = row.getCell(0);
+    const rightCell = row.getCell(1);
+
+    leftCell.setBackgroundColor('#f3f4f6');
+    leftCell.setPaddingTop(8);
+    leftCell.setPaddingBottom(8);
+    leftCell.setPaddingLeft(10);
+    leftCell.setPaddingRight(10);
+
+    rightCell.setPaddingTop(8);
+    rightCell.setPaddingBottom(8);
+    rightCell.setPaddingLeft(10);
+    rightCell.setPaddingRight(10);
+
+    const leftParagraph = leftCell.getChild(0).asParagraph();
+    leftParagraph.setBold(true);
+    leftParagraph.setFontSize(10);
+
+    const rightParagraph = rightCell.getChild(0).asParagraph();
+    rightParagraph.setFontSize(10);
+  }
+}
+
+function getSupervisorEmailsByCenter_(center) {
+  const ss = getAppSpreadsheet_();
+  const sheet = ss.getSheetByName('Supervisors');
+  if (!sheet || sheet.getLastRow() < 2) return [];
+
+  const rows = getDataRows_(sheet);
+  const centerNormalized = normalize_(center);
+
+  return rows
+    .filter(function(row) {
+      return normalize_(row[2]) === centerNormalized;
+    })
+    .map(function(row) {
+      return String(row[0] || '').trim();
+    })
+    .filter(Boolean);
+}
+
+
+function sendNotificationEmail_(to, subject, body) {
+  if (!to) return;
+  //MailApp.sendEmail({
+    //to: to,
+    //subject: subject,
+    //body: body
+  //});
+}
+
+function notifySupervisorsOfSubmission_(payload, specialistEmail, isResubmission) {
+  const supervisorEmails = getSupervisorEmailsByCenter_(payload.serviceLocation);
+  if (!supervisorEmails.length) return;
+
+  const subject = isResubmission
+    ? 'Report Resubmitted for Review'
+    : 'New Report Submitted for Review';
+
+  const body =
+    (isResubmission ? 'A denied report has been resubmitted.\n\n' : 'A new report has been submitted.\n\n') +
+    'Member: ' + payload.memberName + '\n' +
+    'DDD-ID: ' + (payload.dddId || '') + '\n' +
+    'Mentor: ' + payload.mentorName + '\n' +
+    'Service: ' + payload.service + '\n' +
+    'Service Date: ' + payload.date + '\n' +
+    'Center: ' + payload.serviceLocation + '\n' +
+    'Submitted by Specialist: ' + specialistEmail + '\n';
+
+  sendNotificationEmail_(supervisorEmails.join(','), subject, body);
+}
+
+function notifySpecialistOfReview_(specialistEmail, submissionDetails, status, comment) {
+  if (!specialistEmail) return;
+
+  const subject = status === 'Approved'
+    ? 'Your Report Was Approved'
+    : 'Your Report Was Denied';
+
+  const body =
+    'Your report has been reviewed.\n\n' +
+    'Member: ' + submissionDetails.memberName + '\n' +
+    'DDD-ID: ' + (submissionDetails.dddId || '') + '\n' +
+    'Mentor: ' + submissionDetails.mentorName + '\n' +
+    'Service: ' + submissionDetails.service + '\n' +
+    'Service Date: ' + formatDateValue_(submissionDetails.date) + '\n' +
+    'Center: ' + submissionDetails.serviceLocation + '\n' +
+    'Review Status: ' + status + '\n\n' +
+    'Supervisor Comment:\n' +
+    (comment || 'No comment provided.');
+
+  sendNotificationEmail_(specialistEmail, subject, body);
+}
+
+function testLatestSubmissionRowForUi(userEmail) {
+  userEmail = normalize_(userEmail);
+
+  const ss = getAppSpreadsheet_();
+  const sheet = ss.getSheetByName('Submissions');
+
+  if (!sheet || sheet.getLastRow() < 2) {
+    return {
+      currentEmail: userEmail,
+      message: 'No submission rows found.',
+      latestSubmissionId: '',
+      latestSpecialistEmail: '',
+      latestMentorName: '',
+      latestMemberName: '',
+      latestServiceLocation: '',
+      myReportsTotal: 0,
+      supervisorReportsTotal: 0
+    };
+  }
+
+  const values = sheet.getDataRange().getValues();
+  const headers = values[0];
+  const data = values.slice(1);
+  const colMap = mapHeaders_(headers);
+
+  const lastRow = data[data.length - 1];
+
+  let myReports = emptyPagedResult_(1);
+  let supervisorReports = emptyPagedResult_(1);
+
+  try {
+    myReports = getMyReports(userEmail, 1, '');
+  } catch (e) {}
+
+  try {
+    supervisorReports = getSupervisorReports(userEmail, 1, '');
+  } catch (e) {}
+
+  return {
+    currentEmail: String(userEmail || ''),
+    latestSubmissionId: String(lastRow[colMap['Submission ID']] || ''),
+    latestSpecialistEmail: String(lastRow[colMap['Specialist Email']] || ''),
+    latestMentorName: String(lastRow[colMap['Mentor Name']] || ''),
+    latestMemberName: String(lastRow[colMap['Member Name']] || ''),
+    latestServiceLocation: String(lastRow[colMap['Service Location']] || ''),
+    latestStatus: String(lastRow[colMap['Status']] || ''),
+    myReportsTotal: Number(myReports.total || 0),
+    supervisorReportsTotal: Number(supervisorReports.total || 0)
+  };
+}
+
+function testLogoMimeType() {
+  const file = DriveApp.getFileById(PDF_CONFIG.LOGO_FILE_ID);
+  const blob = file.getBlob();
+  Logger.log('File name: ' + file.getName());
+  Logger.log('Blob content type: ' + blob.getContentType());
+}
+
+function toSignatureCase_(name) {
+  const s = String(name || '').trim().toLowerCase();
+  if (!s) return '';
+  return s.replace(/\b\w/g, function(c) { return c.toUpperCase(); });
+}
+
+
+function backfillDddIdsForExistingSubmissions() {
+  const ss = getAppSpreadsheet_();
+  const sheet = getOrCreateSubmissionsSheet_(ss);
+  const values = sheet.getDataRange().getValues();
+
+  if (values.length < 2) {
+    return {
+      success: true,
+      updatedRows: 0,
+      message: 'No existing submissions to backfill.'
+    };
+  }
+
+  const colMap = mapHeaders_(values[0]);
+  if (colMap['Member Name'] === undefined) {
+    throw new Error('Member Name column is missing from Submissions.');
+  }
+  if (colMap['DDD-ID'] === undefined) {
+    throw new Error('DDD-ID column is missing from Submissions.');
+  }
+
+  const memberDddIds = getMemberDddIdMap_(ss.getSheetByName('Members'));
+  let updatedRows = 0;
+
+  for (var i = 1; i < values.length; i++) {
+    const row = values[i];
+    const existingDddId = String(row[colMap['DDD-ID']] || '').trim();
+    if (existingDddId) continue;
+
+    const memberName = String(row[colMap['Member Name']] || '').trim();
+    const dddId = memberDddIds[memberName] || '';
+    if (!dddId) continue;
+
+    sheet.getRange(i + 1, colMap['DDD-ID'] + 1).setValue(dddId);
+    updatedRows++;
+  }
+
+  return {
+    success: true,
+    updatedRows: updatedRows,
+    message: 'DDD-ID backfill complete. Rows updated: ' + updatedRows
+  };
+}
+
+function checkSubmissionsSetup() {
+  const ss = getAppSpreadsheet_();
+  const sheet = getOrCreateSubmissionsSheet_(ss);
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+
+  return {
+    spreadsheetUrl: ss.getUrl(),
+    sheetName: sheet.getName(),
+    lastRow: sheet.getLastRow(),
+    lastColumn: sheet.getLastColumn(),
+    headers: headers
+  };
+}

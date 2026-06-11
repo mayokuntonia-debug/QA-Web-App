@@ -1,0 +1,4142 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <base target="_top">
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Yellowtail&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+      :root {
+        --bg: #f5f7fb;
+        --card: #ffffff;
+        --border: #d9deea;
+        --text: #1f2937;
+        --muted: #667085;
+        --primary: #5b5ce2;
+        --primary-soft: #efefff;
+        --danger: #d92d20;
+        --danger-soft: #fee4e2;
+        --success: #067647;
+        --warning: #b54708;
+        --shadow: 0 1px 2px rgba(16, 24, 40, 0.06);
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        margin: 0;
+        padding: 24px;
+        background: var(--bg);
+        color: var(--text);
+        font-family: 'Inter', sans-serif;
+      }
+
+      .container {
+        max-width: 1200px;
+        margin: 0 auto;
+      }
+
+      .topbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 20px;
+        gap: 12px;
+      }
+
+      .topbar h1 {
+        margin: 0;
+        font-size: 28px;
+      }
+
+      .topbar .meta {
+        color: var(--muted);
+        font-size: 14px;
+      }
+
+      .tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-bottom: 20px;
+      }
+
+      .tab-btn {
+        border: 1px solid var(--border);
+        background: white;
+        border-radius: 12px;
+        padding: 10px 14px;
+        cursor: pointer;
+        font-weight: 600;
+      }
+
+      .tab-btn.active {
+        background: var(--primary);
+        color: white;
+        border-color: var(--primary);
+      }
+
+      .page { display: none; }
+      .page.active { display: block; }
+
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        padding: 20px;
+        margin-bottom: 20px;
+        box-shadow: var(--shadow);
+      }
+
+      h2 {
+        margin: 0 0 16px 0;
+        color: var(--primary);
+        font-size: 20px;
+      }
+
+      h3 {
+        margin: 0 0 12px 0;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px 18px;
+      }
+
+      .grid > div,
+      .grid > .full {
+        width: 100%;
+        min-width: 0;
+      }
+
+      .full { grid-column: 1 / -1; }
+
+      label {
+        display: block;
+        font-weight: 600;
+        margin-bottom: 6px;
+      }
+
+      input[type="text"],
+      input[type="date"],
+      select,
+      textarea {
+        width: 100%;
+        min-width: 0;
+        display: block;
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 12px 14px;
+        background: #fff;
+        font: inherit;
+      }
+
+      .search-input {
+        width: 100%;
+        min-width: 0;
+        display: block;
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 12px 14px;
+        background: #fff;
+        font: inherit;
+      }
+
+      textarea {
+        min-height: 110px;
+        resize: vertical;
+      }
+
+      .readonly { background: #f9fafb; }
+
+      .small {
+        margin-top: 6px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+
+      .btn-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 16px;
+      }
+
+      button {
+        border: none;
+        border-radius: 12px;
+        padding: 10px 14px;
+        font: inherit;
+        cursor: pointer;
+      }
+
+      .btn-primary {
+        background: var(--primary);
+        color: white;
+      }
+
+      .btn-secondary {
+        background: var(--primary-soft);
+        color: var(--primary);
+      }
+
+      .btn-danger {
+        background: var(--danger-soft);
+        color: var(--danger);
+      }
+
+      .btn-outline {
+        background: white;
+        color: var(--text);
+        border: 1px solid var(--border);
+      }
+
+      .status-chip {
+        display: inline-flex;
+        align-items: center;
+        border-radius: 999px;
+        padding: 6px 10px;
+        font-size: 12px;
+        font-weight: 700;
+      }
+
+      .chip-pending {
+        background: #fff7e6;
+        color: var(--warning);
+      }
+
+      .chip-approved {
+        background: #ecfdf3;
+        color: var(--success);
+      }
+
+      .chip-denied {
+        background: #fee4e2;
+        color: var(--danger);
+      }
+
+      .task-card {
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 16px;
+        background: #fcfcff;
+        margin-top: 16px;
+      }
+
+      .task-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 14px;
+        gap: 10px;
+      }
+
+      .task-title {
+        font-size: 18px;
+        font-weight: 700;
+        color: var(--primary);
+      }
+
+      .signature-box {
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        min-height: 90px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: white;
+        padding: 14px;
+      }
+
+      .signature-text {
+        font-family: 'Yellowtail', cursive;
+        font-size: 40px;
+        line-height: 1.2;
+        letter-spacing: 0.8px;
+        transform: rotate(-2deg);
+      }
+
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        align-items: end;
+      }
+
+      .toolbar .grow {
+        flex: 1;
+        min-width: 240px;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+
+      th, td {
+        text-align: left;
+        padding: 12px 10px;
+        border-bottom: 1px solid var(--border);
+        vertical-align: top;
+      }
+
+      th {
+        font-size: 13px;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+      }
+
+      .pagination {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 16px;
+        gap: 12px;
+      }
+
+      .empty {
+        padding: 20px;
+        border: 1px dashed var(--border);
+        border-radius: 14px;
+        color: var(--muted);
+      }
+
+      .status-message {
+        margin-top: 12px;
+        font-weight: 600;
+      }
+
+      .success { color: var(--success); }
+      .error { color: var(--danger); }
+
+      .muted-box {
+        background: #f9fafb;
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 12px 14px;
+      }
+
+      @media (max-width: 900px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+
+        .topbar {
+          flex-direction: column;
+          align-items: flex-start;
+        }
+
+        table, thead, tbody, th, td, tr {
+          display: block;
+        }
+
+        thead { display: none; }
+
+        tr {
+          border: 1px solid var(--border);
+          border-radius: 14px;
+          margin-bottom: 12px;
+          padding: 10px;
+          background: white;
+        }
+
+        td {
+          border: none;
+          padding: 6px 0;
+        }
+
+        td::before {
+          content: attr(data-label);
+          display: block;
+          font-size: 12px;
+          color: var(--muted);
+          text-transform: uppercase;
+          margin-bottom: 2px;
+        }
+      }
+
+      @keyframes spin {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+      }
+
+      table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+th, td {
+  text-align: left;
+  padding: 14px 12px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+th {
+  background: #f9fafb;
+  font-size: 13px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+tbody tr:hover {
+  background: #fafbff;
+}
+
+body {
+  padding: 0;
+}
+
+.app-shell {
+  display: flex;
+  min-height: 100vh;
+  background: var(--bg);
+}
+
+.sidebar {
+  width: 260px;
+  background: #071633;
+  color: white;
+  padding: 18px 16px;
+  position: fixed;
+  inset: 0 auto 0 0;
+}
+
+.brand {
+  text-align: center;
+  margin-bottom: 28px;
+}
+
+.brand-logo {
+  display: block;
+  max-width: 120px;
+  max-height: 80px;
+  object-fit: contain;
+  margin: 0 auto 10px auto;
+}
+
+.brand h2 {
+  color: white;
+  font-size: 18px;
+  margin: 0 0 6px 0;
+}
+
+.brand-email {
+  font-size: 12px;
+  color: #dbe4ff;
+  word-break: break-word;
+}
+
+.nav-btn {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  color: white;
+  padding: 14px 16px;
+  margin-bottom: 10px;
+  border-radius: 14px;
+}
+
+.nav-btn.active {
+  background: #2b3958;
+}
+
+.main-content {
+  margin-left: 260px;
+  width: calc(100% - 260px);
+  padding: 26px 24px;
+}
+
+.page-title {
+  font-size: 32px;
+  margin: 0 0 20px 0;
+}
+
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.metric-card,
+.dashboard-card {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+}
+
+.metric-card {
+  padding: 18px;
+}
+
+.metric-card div {
+  color: #475467;
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+
+.metric-card strong {
+  color: var(--primary);
+  font-size: 30px;
+}
+
+.filter-grid,
+.chart-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  margin-bottom: 18px;
+}
+
+.dashboard-card {
+  padding: 18px;
+}
+
+.dashboard-card h2 {
+  font-size: 18px;
+  margin-bottom: 14px;
+}
+
+.chart-title-row,
+.table-title-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  align-items: center;
+}
+
+#reportsBarChart,
+#specialistPieChart {
+  height: 290px !important;
+}
+
+@media (max-width: 900px) {
+  .sidebar {
+    position: relative;
+    width: 100%;
+  }
+
+  .app-shell {
+    display: block;
+  }
+
+  .main-content {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .metric-grid,
+  .filter-grid,
+  .chart-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.dashboard-input {
+  width: 100%;
+  height: 46px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 14px;
+  background: #ffffff;
+  font: inherit;
+  color: var(--text);
+  outline: none;
+}
+
+.dashboard-input:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(91, 92, 226, 0.12);
+}
+
+.dashboard-table-search {
+  max-width: 320px;
+  min-width: 260px;
+}
+
+.table-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+@media (max-width: 700px) {
+  .table-title-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .dashboard-table-search {
+    max-width: none;
+    min-width: 0;
+    width: 100%;
+  }
+}
+
+.brand-logo {
+  display: none;
+  max-width: 120px;
+  max-height: 80px;
+  object-fit: contain;
+  margin: 0 auto 10px auto;
+}
+
+.drill-controls {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.drill-btn {
+  border: 1px solid var(--border);
+  background: #ffffff;
+  color: var(--primary);
+  border-radius: 12px;
+  padding: 8px 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.drill-btn:hover {
+  background: var(--primary-soft);
+}
+
+.gemini-review-box {
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: #fcfcff;
+  padding: 18px;
+  margin-bottom: 18px;
+}
+
+.gemini-review-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.gemini-review-header h2 {
+  margin: 0;
+}
+
+.gemini-review-output {
+  min-height: 140px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: white;
+  padding: 14px;
+  white-space: pre-wrap;
+  color: var(--text);
+  line-height: 1.5;
+}
+
+.detail-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.detail-header-row h2 {
+  margin: 0;
+}
+
+.gemini-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.55);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.gemini-modal {
+  width: min(900px, 96vw);
+  max-height: 90vh;
+  overflow: auto;
+  background: #ffffff;
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+  padding: 20px;
+}
+
+.gemini-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.gemini-modal-header h2 {
+  margin: 0;
+}
+
+.gemini-modal-body {
+  display: block;
+}
+
+.gemini-question-input {
+  width: 100%;
+  min-height: 95px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 14px;
+  font: inherit;
+  resize: vertical;
+  background: #ffffff;
+}
+
+.gemini-review-output {
+  min-height: 280px;
+  max-height: 420px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #ffffff;
+  padding: 14px;
+  white-space: pre-wrap;
+  line-height: 1.55;
+}
+
+.loading-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  z-index: 9000;
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.loading-box {
+  min-width: 220px;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 24px;
+  text-align: center;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+  font-weight: 700;
+  color: var(--text);
+}
+
+.loading-spinner {
+  width: 38px;
+  height: 38px;
+  border: 4px solid #e5e7eb;
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  margin: 0 auto 14px auto;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ===== TOAST ===== */
+.toast-container {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 99999;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.toast {
+  background: #111827;
+  color: #ffffff;
+  padding: 12px 16px;
+  border-radius: 10px;
+  font-size: 14px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+  opacity: 0;
+  transform: translateY(10px);
+  transition: all 0.25s ease;
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.toast.success {
+  background: #16a34a;
+}
+
+.toast.error {
+  background: #dc2626;
+}
+
+.filter-th {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.date-filter-btn {
+  border: none;
+  background: transparent;
+  color: var(--primary);
+  cursor: pointer;
+  padding: 2px 4px;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.date-filter-btn:hover {
+  background: var(--primary-soft);
+  border-radius: 6px;
+}
+
+    </style>
+  </head>
+
+  <body>
+    <div class="app-shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <img class="brand-logo" id="sidebarLogo" alt="Company Logo">
+      <h2>Activity Report Portal</h2>
+      <div class="brand-email" id="sidebarUserEmail"></div>
+    </div>
+
+    <button class="nav-btn active" onclick="showPage('dashboardPage', this)">Dashboard</button>
+    <button class="nav-btn" onclick="showPage('specialistFormPage', this)">Specialist: New Report</button>
+    <button class="nav-btn" onclick="showPage('specialistReportsPage', this)">Specialist: My Reports</button>
+    <button class="nav-btn" id="supervisorTabBtn" style="display:none;" onclick="showPage('supervisorPage', this)">Supervisor Review</button>
+  </aside>
+
+  <main class="main-content">
+
+    <div id="dashboardPage" class="page active">
+  <h1 class="page-title">Dashboard</h1>
+
+  <div class="metric-grid">
+    <div class="metric-card"><div>Total Reports</div><strong id="metricTotal">0</strong></div>
+    <div class="metric-card"><div>Total Members</div><strong id="metricMembers">0</strong></div>
+    <div class="metric-card"><div>Pending</div><strong id="metricPending">0</strong></div>
+    <div class="metric-card"><div>Approved</div><strong id="metricApproved">0</strong></div>
+    <div class="metric-card"><div>Denied</div><strong id="metricDenied">0</strong></div>
+  </div>
+
+  <div class="filter-grid">
+    <div class="dashboard-card">
+      <h2>Member Filter</h2>
+      <input
+      class="dashboard-input"
+      list="dashboardMemberList"
+      id="dashboardMemberFilter"
+      placeholder="Type or search member name"
+    />
+    <datalist id="dashboardMemberList"></datalist>
+    </div>
+
+    <div class="dashboard-card">
+      <h2>Date Filter</h2>
+      <input
+      class="dashboard-input"
+      list="dashboardDateList"
+      id="dashboardDateFilter"
+      placeholder="Type or search date (MM/DD/YYYY)"
+    />
+    <datalist id="dashboardDateList"></datalist>
+    </div>
+  </div>
+
+  <div class="chart-grid">
+    <div class="dashboard-card">
+      <div class="chart-title-row">
+  <h2 id="barChartTitle">Reports Submitted Per Year</h2>
+
+  <div class="drill-controls">
+    <button
+      class="drill-btn"
+      id="drillDownBtn"
+      type="button"
+      title="Click a year bar, or use this to drill down"
+      onclick="drillDownFirstYear()"
+    >
+      ↓ Month
+    </button>
+
+    <button
+      class="drill-btn"
+      id="drillUpBtn"
+      type="button"
+      title="Drill up to year"
+      onclick="drillUpYear()"
+      style="display:none;"
+    >
+      ↑ Year
+    </button>
+  </div>
+</div>
+      <canvas id="reportsBarChart"></canvas>
+    </div>
+
+    <div class="dashboard-card">
+      <h2>Reports by Specialist</h2>
+      <canvas id="specialistPieChart"></canvas>
+    </div>
+  </div>
+
+  <div class="dashboard-card">
+    <div class="table-title-row">
+      <h2>Member Report Totals</h2>
+      <input
+      class="dashboard-input dashboard-table-search"
+      id="dashboardTableSearch"
+      placeholder="Search member name"
+    />
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Member Name</th>
+          <th>Total Reports Submitted</th>
+        </tr>
+      </thead>
+      <tbody id="dashboardTableBody"></tbody>
+    </table>
+
+    <div class="pagination">
+      <button class="btn-outline" id="dashboardPrevBtn" onclick="dashboardPrevPage()">← Previous</button>
+      <div id="dashboardPageInfo"></div>
+      <button class="btn-outline" id="dashboardNextBtn" onclick="dashboardNextPage()">Next →</button>
+    </div>
+  </div>
+</div>
+
+      <div id="specialistFormPage" class="page">
+        <div class="card">
+          <h2>General Information</h2>
+          <div class="grid">
+            <div>
+              <label for="memberName">Member Name</label>
+              <input list="memberList" id="memberName" class="search-input" placeholder="Search or select member name">
+              <datalist id="memberList"></datalist>
+            </div>
+
+            <div>
+              <label for="dddId">DDD-ID</label>
+              <input type="text" id="dddId" class="readonly" readonly>
+            </div>
+
+            <div>
+              <label for="mentorName">Mentor Name</label>
+              <select id="mentorName"></select>
+            </div>
+
+            <div>
+              <label for="service">Service</label>
+              <select id="service"></select>
+            </div>
+
+            <div>
+              <label for="date">Date of Service</label>
+              <input type="date" id="date">
+            </div>
+
+            <div>
+              <label for="startTime">Start Time</label>
+              <select id="startTime"></select>
+              <div class="small">Choose from 9:00 AM to 3:30 PM in 30-minute intervals</div>
+            </div>
+
+            <div>
+              <label for="endTime">End Time</label>
+              <select id="endTime"></select>
+              <div class="small">Choose from 9:00 AM to 3:30 PM in 30-minute intervals</div>
+            </div>
+
+            <div>
+              <label for="units">Units</label>
+              <input type="text" id="units" class="readonly" readonly>
+            </div>
+
+            <div>
+              <label for="serviceLocation">Service Location</label>
+              <select id="serviceLocation"></select>
+            </div>
+
+            <div class="full">
+              <label for="ispOutcome">ISP Outcome</label>
+              <input type="text" id="ispOutcome" class="readonly" readonly>
+            </div>
+
+            <div>
+              <label for="medicationAdministered">Medication Administered</label>
+              <select id="medicationAdministered"></select>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Tasks</h2>
+          <div id="tasksContainer"></div>
+          <div class="btn-row">
+            <button type="button" class="btn-secondary" onclick="addTask()">Add Task</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Signature</h2>
+          <div class="signature-box">
+            <div id="signatureText" class="signature-text"></div>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" class="btn-primary" onclick="submitNewReport()">Submit Report</button>
+          <button type="button" class="btn-outline" onclick="resetForm()">Reset Form</button>
+        </div>
+
+        <div id="formStatusMessage" class="status-message"></div>
+      </div>
+
+      <div id="specialistReportsPage" class="page">
+        <div class="card">
+          <h2>My Submitted Reports</h2>
+
+          <div class="toolbar">
+            <div class="grow">
+              <label for="specialistSearchInput">Search Member Name</label>
+              <input type="text" id="specialistSearchInput" placeholder="Search by member name">
+            </div>
+            <div>
+              <button class="btn-primary" onclick="runSpecialistSearch()">Search</button>
+            </div>
+            <div>
+              <button class="btn-outline" onclick="clearSpecialistSearch()">Clear</button>
+            </div>
+          </div>
+
+          <div id="specialistReportsList" style="margin-top:16px;"></div>
+
+          <div class="pagination">
+            <button class="btn-outline" id="specialistPrevBtn" onclick="prevSpecialistPage()">← Previous</button>
+            <div id="specialistPageInfo"></div>
+            <button class="btn-outline" id="specialistNextBtn" onclick="nextSpecialistPage()">Next →</button>
+          </div>
+        </div>
+
+        <div class="card" id="specialistDetailCard" style="display:none;">
+          <h2>Report Details</h2>
+          <div id="specialistDetailContent"></div>
+        </div>
+      </div>
+
+      <div id="supervisorPage" class="page">
+        <div class="card">
+          <h2>Supervisor Review</h2>
+
+          <div class="toolbar">
+            <div class="grow">
+              <label for="supervisorSearchInput">Search Member Name</label>
+              <input type="text" id="supervisorSearchInput" placeholder="Search by member name">
+            </div>
+            <div>
+              <button class="btn-primary" onclick="runSupervisorSearch()">Search</button>
+            </div>
+            <div>
+              <button class="btn-outline" onclick="clearSupervisorSearch()">Clear</button>
+            </div>
+          </div>
+
+          <div id="supervisorReportsList" style="margin-top:16px;"></div>
+
+          <div class="pagination">
+  <button class="btn-outline" id="supervisorPrevBtn" onclick="prevSupervisorPage()">← Previous</button>
+
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+    <div id="supervisorPageInfo"></div>
+
+    <input
+      type="number"
+      id="supervisorPageJumpInput"
+      min="1"
+      placeholder="Page"
+      style="width:90px;padding:8px 10px;border:1px solid var(--border);border-radius:10px;"
+      onkeydown="if(event.key === 'Enter') jumpToSupervisorPage();"
+    >
+
+    <button class="btn-outline" type="button" onclick="jumpToSupervisorPage()">Go</button>
+  </div>
+
+  <button class="btn-outline" id="supervisorNextBtn" onclick="nextSupervisorPage()">Next →</button>
+</div>
+        </div>
+
+        <div class="card" id="supervisorDetailCard" style="display:none;">
+  <div class="detail-header-row">
+    <h2>Supervisor Review Detail</h2>
+
+    <button
+      class="btn-secondary"
+      type="button"
+      onclick="openGeminiReviewModal()"
+    >
+      Ask Gemini to Review
+    </button>
+  </div>
+
+  <div id="supervisorDetailContent"></div>
+
+  <div class="full" style="margin-top:20px;">
+    <label for="supervisorComment">Supervisor Comment</label>
+    <textarea id="supervisorComment" placeholder="Enter comment. Required when denying a note."></textarea>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn-secondary" onclick="saveSupervisorEdits()">Save Changes</button>
+    <button class="btn-primary" onclick="handleReviewAction('Approved')">Approve</button>
+    <button class="btn-outline" onclick="downloadCurrentSupervisorPdf()">Download PDF</button>
+    <button class="btn-danger" onclick="handleReviewAction('Denied')">Deny</button>
+    <button class="btn-danger" onclick="deleteCurrentSupervisorReport()">Delete</button>
+  </div>
+
+  <div id="supervisorStatusMessage" class="status-message"></div>
+</div>
+      </div>
+      </main>
+</div>
+
+<div id="geminiModal" class="gemini-modal-overlay" style="display:none;">
+  <div class="gemini-modal">
+    <div class="gemini-modal-header">
+      <h2>Gemini Review Assistant</h2>
+      <button class="btn-outline" type="button" onclick="closeGeminiReviewModal()">Close</button>
+    </div>
+
+    <div class="gemini-modal-body">
+      <label>Ask Gemini a follow-up question about this report</label>
+      <textarea
+        id="geminiQuestionInput"
+        class="gemini-question-input"
+        placeholder="Optional QA question. Example: Check bathroom compliance, banned words, repetition, prompt implication, structure compliance."
+      ></textarea>
+
+      <div class="btn-row">
+        <button class="btn-primary" type="button" onclick="runGeminiSupervisorReview()">
+          Ask Follow-up Question
+        </button>
+
+        <button class="btn-outline" type="button" onclick="copyGeminiToSupervisorComment()">
+          Copy Suggestion to Supervisor Comment
+        </button>
+      </div>
+
+      <label style="margin-top:16px;">Gemini Response</label>
+      <div id="geminiReviewOutput" class="gemini-review-output">
+        Gemini response will appear here.
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="loadingOverlay" class="loading-overlay" style="display:none;">
+  <div class="loading-box">
+    <div class="loading-spinner"></div>
+    <div id="loadingText">Loading...</div>
+  </div>
+</div>
+
+<div id="toastContainer" class="toast-container"></div>
+
+    <script>
+      let appData = {};
+      let taskCount = 0;
+
+      let dashboardReports = [];
+      let filteredDashboardReports = [];
+      let selectedSpecialist = '';
+      let dashboardPageNumber = 1;
+      let dashboardTablePageSize = 5;
+      let barChart = null;
+      let pieChart = null;
+      let selectedYear = null;
+
+      let specialistPage = 1;
+      let specialistSearch = '';
+
+      let supervisorPage = 1;
+      let supervisorSearch = '';
+      let supervisorDateSort = 'desc';
+
+      let allSupervisorReports = [];
+      let filteredSupervisorReports = [];
+
+      let currentSpecialistReport = null;
+      let currentSupervisorReport = null;
+
+      let myReportsLoaded = false;
+      let supervisorReportsLoaded = false;
+      let dashboardLoaded = false;
+
+      let supervisorReportDetailsMap = {};
+
+      document.addEventListener('DOMContentLoaded', function() {
+  google.script.run
+    .withSuccessHandler(function(data) {
+      initializeApp(data);
+
+      if (isStandaloneSupervisorReportView()) {
+        checkBrowserSupervisorView();
+      }
+    })
+    .withFailureHandler(function(error) {
+      document.body.innerHTML =
+        '<div style="padding:30px;font-family:Arial;">Failed to load application data.</div>';
+    })
+    .getInitialData();
+});
+
+      function showLoading(message) {
+  const overlay = document.getElementById('loadingOverlay');
+  const text = document.getElementById('loadingText');
+
+  if (text) {
+    text.textContent = message || 'Loading...';
+  }
+
+  if (overlay) {
+    overlay.style.display = 'flex';
+  }
+}
+
+function hideLoading() {
+  const overlay = document.getElementById('loadingOverlay');
+
+  if (overlay) {
+    overlay.style.display = 'none';
+  }
+}
+
+      function initializeApp(data) {
+        appData = data;
+        const sidebarLogo = document.getElementById('sidebarLogo');
+        if (sidebarLogo && data.logoDataUrl) {
+          sidebarLogo.src = data.logoDataUrl;
+          sidebarLogo.style.display = 'block';
+        }
+
+        const sidebarEmail = document.getElementById('sidebarUserEmail');
+        if (sidebarEmail) {
+          sidebarEmail.textContent = data.currentUserEmail || '';
+        }
+
+        if (data.isSupervisor) {
+          document.getElementById('supervisorTabBtn').style.display = 'inline-block';
+        }
+
+        populateDataList('memberList', data.members);
+        populateSelect('mentorName', data.mentors, 'Select Mentor Name');
+        populateSelect('service', data.services, 'Select Service');
+        populateSelect('serviceLocation', data.serviceLocations, 'Select Service Location');
+        populateSelect('medicationAdministered', data.medicationOptions, 'Select Medication Option');
+        populateSelect('startTime', data.timeOptions, 'Select Start Time');
+        populateSelect('endTime', data.timeOptions, 'Select End Time');
+
+        updateSignature();
+        addTask();
+
+        document.getElementById('memberName').addEventListener('change', function() {
+          updateDddId();
+          updateISPOutcome();
+          refreshStrategiesForAllTasks();
+        });
+
+        document.getElementById('mentorName').addEventListener('change', updateSignature);
+        document.getElementById('service').addEventListener('change', function() {
+  updateISPOutcome();
+  refreshStrategiesForAllTasks();
+});
+        document.getElementById('startTime').addEventListener('change', calculateUnits);
+        document.getElementById('endTime').addEventListener('change', calculateUnits);
+
+        setTimeout(function() {
+          loadDashboard();
+        }, 300);
+
+        const supervisorSearchInput = document.getElementById('supervisorSearchInput');
+
+if (supervisorSearchInput) {
+  supervisorSearchInput.addEventListener('input', runSupervisorSearch);
+}
+      }
+
+      function showPage(pageId, btn) {
+        if (pageId === 'supervisorPage' && !appData.isSupervisor) {
+          return;
+        }
+
+        document.querySelectorAll('.page').forEach(function(page) {
+          page.classList.remove('active');
+        });
+        document.getElementById(pageId).classList.add('active');
+
+        document.querySelectorAll('.nav-btn').forEach(function(button) {
+  button.classList.remove('active');
+});
+        btn.classList.add('active');
+
+        if (pageId === 'specialistReportsPage' && !myReportsLoaded) {
+          loadMyReports();
+          myReportsLoaded = true;
+        }
+        
+        if (pageId === 'supervisorPage' && !supervisorReportsLoaded) {
+          loadSupervisorReports();
+          supervisorReportsLoaded = true;
+        }
+
+      }
+
+      function populateDataList(listId, items) {
+        const datalist = document.getElementById(listId);
+        datalist.innerHTML = '';
+        items.forEach(function(item) {
+          const option = document.createElement('option');
+          option.value = item;
+          datalist.appendChild(option);
+        });
+      }
+
+      function populateSelect(selectId, items, placeholder) {
+        const select = document.getElementById(selectId);
+        select.innerHTML = '';
+
+        const defaultOption = document.createElement('option');
+        defaultOption.value = '';
+        defaultOption.textContent = placeholder;
+        select.appendChild(defaultOption);
+
+        items.forEach(function(item) {
+          const option = document.createElement('option');
+          option.value = item;
+          option.textContent = item;
+          select.appendChild(option);
+        });
+      }
+
+      function fillSelectElement(selectElement, items, placeholder) {
+        selectElement.innerHTML = '';
+
+        const defaultOption = document.createElement('option');
+        defaultOption.value = '';
+        defaultOption.textContent = placeholder;
+        selectElement.appendChild(defaultOption);
+
+        items.forEach(function(item) {
+          const option = document.createElement('option');
+          option.value = item;
+          option.textContent = item;
+          selectElement.appendChild(option);
+        });
+      }
+
+      function populateSelectValue(selectId, items, placeholder, selectedValue) {
+        populateSelect(selectId, items, placeholder);
+        document.getElementById(selectId).value = selectedValue || '';
+      }
+
+      function calculateUnits() {
+        const start = document.getElementById('startTime').value;
+        const end = document.getElementById('endTime').value;
+        const unitsField = document.getElementById('units');
+
+        if (!start || !end) {
+          unitsField.value = '';
+          return;
+        }
+
+        const startMinutes = convertDisplayTimeToMinutes(start);
+        const endMinutes = convertDisplayTimeToMinutes(end);
+
+        if (endMinutes <= startMinutes) {
+          unitsField.value = '';
+          return;
+        }
+
+        unitsField.value = (endMinutes - startMinutes) / 15;
+      }
+
+      function convertDisplayTimeToMinutes(timeStr) {
+        const parts = timeStr.split(' ');
+        const timePart = parts[0];
+        const meridiem = parts[1];
+        let timeBits = timePart.split(':');
+        let hours = parseInt(timeBits[0], 10);
+        let minutes = parseInt(timeBits[1], 10);
+
+        if (meridiem === 'PM' && hours !== 12) hours += 12;
+        if (meridiem === 'AM' && hours === 12) hours = 0;
+
+        return (hours * 60) + minutes;
+      }
+
+      function updateISPOutcome() {
+        const memberName = document.getElementById('memberName').value.trim();
+        const service = document.getElementById('service').value;
+        const ispField = document.getElementById('ispOutcome');
+
+        if (!memberName || !service) {
+          ispField.value = '';
+          return;
+        }
+
+        const matches = appData.ispRows.filter(function(row) {
+          return String(row[0] || '').trim() === memberName &&
+                 String(row[1] || '').trim() === service;
+        });
+
+        const outcomes = matches.map(function(row) {
+          return String(row[2] || '').trim();
+        }).filter(Boolean);
+
+        ispField.value = outcomes.join(' | ');
+      }
+
+      function updateDddId() {
+        const memberName = document.getElementById('memberName').value.trim();
+        const field = document.getElementById('dddId');
+        if (!field) return;
+        field.value = appData.memberDddIds && appData.memberDddIds[memberName]
+          ? appData.memberDddIds[memberName]
+          : '';
+      }
+
+      function updateEditDddId() {
+        const memberName = document.getElementById('edit_memberName').value.trim();
+        const field = document.getElementById('edit_dddId');
+        if (!field) return;
+        field.value = appData.memberDddIds && appData.memberDddIds[memberName]
+          ? appData.memberDddIds[memberName]
+          : '';
+      }
+
+      function updateSupervisorDddId() {
+        const memberName = document.getElementById('sup_memberName').value.trim();
+        const field = document.getElementById('sup_dddId');
+        if (!field) return;
+        field.value = appData.memberDddIds && appData.memberDddIds[memberName]
+          ? appData.memberDddIds[memberName]
+          : '';
+      }
+
+      function updateSignature() {
+        const mentorName = document.getElementById('mentorName').value.trim();
+        document.getElementById('signatureText').textContent = mentorName;
+      }
+
+      function addTask(prefill) {
+  taskCount++;
+  const container = document.getElementById('tasksContainer');
+  const taskId = 'task_' + taskCount;
+  const isFirstTask = container.querySelectorAll('.task-card').length === 0;
+  const index = taskCount;
+
+  const taskDiv = document.createElement('div');
+  taskDiv.className = 'task-card';
+  taskDiv.id = taskId;
+
+  taskDiv.innerHTML = `
+    <div class="task-header">
+      <div class="task-title">Task ${taskCount}</div>
+      ${isFirstTask ? '' : `<button type="button" class="btn-danger" onclick="removeTask('${taskId}')">Remove</button>`}
+    </div>
+
+    <div class="grid">
+      <div>
+        <label>Location</label>
+        <select class="task-location"></select>
+      </div>
+
+      <div>
+        <label>Activity</label>
+        <input list="activityList_${index}" class="task-activity search-input" placeholder="Search or select activity">
+        <datalist id="activityList_${index}"></datalist>
+      </div>
+
+      <div>
+        <label>Prompt Level</label>
+        <select class="task-prompt"></select>
+      </div>
+
+      <div>
+        <label>Task</label>
+        <input type="text" class="task-category readonly" readonly>
+      </div>
+
+      <div class="full">
+        <label>Strategy</label>
+        <select class="task-strategy"></select>
+      </div>
+
+      <div class="full">
+        <label>Notes</label>
+        <textarea class="task-notes" placeholder="Write how the activity was carried out"></textarea>
+      </div>
+    </div>
+  `;
+
+  container.appendChild(taskDiv);
+  populateTaskControls(taskDiv, prefill || null, index);
+  renumberTasks();
+}
+
+      function removeTask(taskId) {
+        const container = document.getElementById('tasksContainer');
+        const taskCards = container.querySelectorAll('.task-card');
+
+        if (taskCards.length === 1) {
+          showFormError('At least one task is required.');
+          return;
+        }
+
+        const taskDiv = document.getElementById(taskId);
+        if (taskDiv) taskDiv.remove();
+        renumberTasks();
+      }
+
+      function renumberTasks() {
+        const taskCards = document.querySelectorAll('#tasksContainer .task-card');
+
+        taskCards.forEach(function(card, index) {
+          const title = card.querySelector('.task-title');
+          title.textContent = 'Task ' + (index + 1);
+
+          const header = card.querySelector('.task-header');
+          const existingButton = header.querySelector('.btn-danger');
+
+          if (index === 0) {
+            if (existingButton) existingButton.remove();
+          } else if (!existingButton) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'btn-danger';
+            button.textContent = 'Remove';
+            button.onclick = function() {
+              removeTask(card.id);
+            };
+            header.appendChild(button);
+          }
+        });
+      }
+
+      function populateTaskControls(taskDiv, prefill, index) {
+  const locationSelect = taskDiv.querySelector('.task-location');
+  const activityInput = taskDiv.querySelector('.task-activity');
+  const activityList = taskDiv.querySelector(`#activityList_${index}`);
+  const promptSelect = taskDiv.querySelector('.task-prompt');
+  const strategySelect = taskDiv.querySelector('.task-strategy');
+  const categoryInput = taskDiv.querySelector('.task-category');
+  const notesInput = taskDiv.querySelector('.task-notes');
+
+  fillSelectElement(locationSelect, appData.taskLocations, 'Select Location');
+  fillSelectElement(promptSelect, appData.promptLevels, 'Select Prompt Level');
+
+  activityList.innerHTML = '';
+  appData.activityRows.forEach(function(row) {
+    const value = String(row[0] || '').trim();
+    if (!value) return;
+    const option = document.createElement('option');
+    option.value = value;
+    activityList.appendChild(option);
+  });
+
+  fillStrategiesForTask(strategySelect);
+
+  function syncTaskCategory() {
+    const selectedActivity = activityInput.value.trim();
+    const match = appData.activityRows.find(function(row) {
+      return String(row[0] || '').trim() === selectedActivity;
+    });
+    categoryInput.value = match ? String(rowValue(match, 1)).trim() : '';
+  }
+
+  activityInput.addEventListener('change', syncTaskCategory);
+  activityInput.addEventListener('input', syncTaskCategory);
+
+  if (prefill) {
+    locationSelect.value = prefill.location || '';
+    activityInput.value = prefill.activity || '';
+    promptSelect.value = prefill.promptLevel || '';
+    categoryInput.value = prefill.taskCategory || '';
+    strategySelect.value = prefill.strategy || '';
+    notesInput.value = prefill.notes || '';
+  }
+
+  syncTaskCategory();
+}
+
+      function getStrategiesForMember(memberName) {
+        const row = appData.strategyRows.find(function(r) {
+          return String(r[0] || '').trim() === memberName;
+        });
+
+        if (!row) return [];
+
+        return row.slice(1).map(function(item) {
+          return String(item || '').trim();
+        }).filter(Boolean);
+      }
+
+      function fillStrategiesForTask(selectElement) {
+  const service = document.getElementById('service').value;
+  const wrapper = selectElement.closest('.full') || selectElement.parentElement;
+
+  if (String(service || '').trim() === 'LOL') {
+    selectElement.value = '';
+    selectElement.innerHTML = '';
+    if (wrapper) wrapper.style.display = 'none';
+    return;
+  }
+
+  if (wrapper) wrapper.style.display = '';
+
+  const memberName = document.getElementById('memberName').value.trim();
+  const strategies = memberName ? getStrategiesForMember(memberName) : [];
+  fillSelectElement(selectElement, strategies, 'Select Strategy');
+}
+
+      function fillDatalist(listId, items) {
+        const datalist = document.getElementById(listId);
+        if (!datalist) return;
+        
+        datalist.innerHTML = '';
+        (items || []).forEach(function(item) {
+          const option = document.createElement('option');
+          option.value = item;
+          datalist.appendChild(option);
+        });
+      }
+
+      function refreshStrategiesForAllTasks() {
+        const strategySelects = document.querySelectorAll('.task-strategy');
+        strategySelects.forEach(function(selectElement) {
+          const currentValue = selectElement.value;
+          fillStrategiesForTask(selectElement);
+          if ([...selectElement.options].some(function(opt) { return opt.value === currentValue; })) {
+            selectElement.value = currentValue;
+          }
+        });
+      }
+
+      function collectTaskDataFromForm() {
+        const taskCards = document.querySelectorAll('#tasksContainer .task-card');
+        const tasks = [];
+
+        taskCards.forEach(function(card) {
+          tasks.push({
+            location: card.querySelector('.task-location').value,
+            activity: card.querySelector('.task-activity').value,
+            promptLevel: card.querySelector('.task-prompt').value,
+            taskCategory: card.querySelector('.task-category').value,
+            strategy: card.querySelector('.task-strategy').value,
+            notes: card.querySelector('.task-notes').value.trim()
+          });
+        });
+
+        return tasks;
+      }
+
+      function buildFormPayload() {
+        return {
+          mentorName: document.getElementById('mentorName').value.trim(),
+          memberName: document.getElementById('memberName').value.trim(),
+          dddId: document.getElementById('dddId').value.trim(),
+          service: document.getElementById('service').value,
+          date: document.getElementById('date').value,
+          startTime: document.getElementById('startTime').value,
+          endTime: document.getElementById('endTime').value,
+          units: document.getElementById('units').value,
+          serviceLocation: document.getElementById('serviceLocation').value,
+          ispOutcome: document.getElementById('ispOutcome').value,
+          medicationAdministered: document.getElementById('medicationAdministered').value,
+          signature: document.getElementById('mentorName').value.trim(),
+          tasks: collectTaskDataFromForm()
+        };
+      }
+
+      function validateClientPayload(payload) {
+        if (!payload.mentorName) return 'Mentor Name is required.';
+        if (!payload.memberName) return 'Member Name is required.';
+        if (!payload.service) return 'Service is required.';
+        if (!payload.date) return 'Date is required.';
+        if (!payload.startTime) return 'Start Time is required.';
+        if (!payload.endTime) return 'End Time is required.';
+        if (!payload.units) return 'Units could not be calculated.';
+        if (!payload.serviceLocation) return 'Service Location is required.';
+        if (!payload.medicationAdministered) return 'Medication Administered is required.';
+        if (!payload.tasks.length) return 'At least one task is required.';
+
+        for (let i = 0; i < payload.tasks.length; i++) {
+          if (!payload.tasks[i].location) return 'Task ' + (i + 1) + ': Location is required.';
+          if (!payload.tasks[i].activity) return 'Task ' + (i + 1) + ': Activity is required.';
+          if (!payload.tasks[i].promptLevel) return 'Task ' + (i + 1) + ': Prompt Level is required.';
+
+          if (payload.service !== 'LOL' && !payload.tasks[i].strategy) {
+            return 'Task ' + (i + 1) + ': Strategy is required.';
+          }
+        }
+
+        return '';
+      }
+
+      function submitNewReport() {
+  clearFormStatus();
+  clearToast();
+
+  const payload = buildFormPayload();
+  const validationError = validateClientPayload(payload);
+  if (validationError) {
+    showFormError(validationError);
+    showToast(validationError, 'error');
+    return;
+  }
+
+  showLoading('Submitting report...');
+
+  google.script.run
+    .withSuccessHandler(function(response) {
+      hideLoading();
+      showFormSuccess(response.message || 'Report submitted successfully.');
+      showToast(response.message || 'Report submitted successfully.', 'success');
+      resetForm();
+      loadMyReports();
+      showPage('specialistReportsPage', document.querySelectorAll('.nav-btn')[2]);
+    })
+    .withFailureHandler(function(error) {
+      hideLoading();
+      showFormError(error.message || 'Failed to submit report.');
+      showToast(error.message || 'Failed to submit report.', 'error');
+    })
+    .submitReport(appData.currentUserEmail, payload);
+}
+
+      function resetForm() {
+        document.getElementById('memberName').value = '';
+        document.getElementById('dddId').value = '';
+        document.getElementById('mentorName').value = '';
+        document.getElementById('service').value = '';
+        document.getElementById('date').value = '';
+        document.getElementById('startTime').value = '';
+        document.getElementById('endTime').value = '';
+        document.getElementById('units').value = '';
+        document.getElementById('serviceLocation').value = '';
+        document.getElementById('ispOutcome').value = '';
+        document.getElementById('medicationAdministered').value = '';
+        document.getElementById('signatureText').textContent = '';
+
+        const container = document.getElementById('tasksContainer');
+        container.innerHTML = '';
+        taskCount = 0;
+        addTask();
+      }
+
+      function showFormSuccess(message) {
+        const el = document.getElementById('formStatusMessage');
+        el.textContent = message;
+        el.className = 'status-message success';
+      }
+
+      function showFormError(message) {
+        const el = document.getElementById('formStatusMessage');
+        el.textContent = message;
+        el.className = 'status-message error';
+      }
+
+      function clearFormStatus() {
+        const el = document.getElementById('formStatusMessage');
+        el.textContent = '';
+        el.className = 'status-message';
+      }
+
+      function getStatusChip(status) {
+        const normalized = String(status || 'Pending').trim();
+        if (normalized === 'Approved') {
+          return '<span class="status-chip chip-approved">Approved</span>';
+        }
+        if (normalized === 'Denied') {
+          return '<span class="status-chip chip-denied">Denied</span>';
+        }
+        return '<span class="status-chip chip-pending">Pending</span>';
+      }
+
+      function runSpecialistSearch() {
+        specialistSearch = document.getElementById('specialistSearchInput').value.trim();
+        specialistPage = 1;
+        loadMyReports();
+      }
+
+      function clearSpecialistSearch() {
+        document.getElementById('specialistSearchInput').value = '';
+        specialistSearch = '';
+        specialistPage = 1;
+        loadMyReports();
+      }
+
+      function loadMyReports() {
+        showLoading('Loading reports...');
+        
+        google.script.run
+        .withSuccessHandler(function(response) {
+          hideLoading();
+          renderMyReports(response);
+        })
+        .withFailureHandler(function(error) {
+          hideLoading();
+          const container = document.getElementById('specialistReportsList');
+          if (container) {
+            container.innerHTML = '<div class="empty">Failed to load reports: ' + (error.message || 'Unknown error') + '</div>';
+          }
+        })
+        .getMyReports(appData.currentUserEmail, specialistPage, specialistSearch);
+      }
+
+      function renderMyReports(response) {
+  const container = document.getElementById('specialistReportsList');
+  const pageInfo = document.getElementById('specialistPageInfo');
+  const prevBtn = document.getElementById('specialistPrevBtn');
+  const nextBtn = document.getElementById('specialistNextBtn');
+
+  if (!container) return;
+
+  container.innerHTML = '';
+
+  if (pageInfo) {
+    pageInfo.textContent = 'Page ' + (response.page || 1) + ' of ' + (response.totalPages || 1);
+  }
+
+  if (prevBtn) prevBtn.disabled = !response.hasPrev;
+  if (nextBtn) nextBtn.disabled = !response.hasNext;
+
+  if (!response || !response.items || response.items.length === 0) {
+    container.innerHTML = '<div class="empty">No reports found.</div>';
+    return;
+  }
+
+  let html = `
+    <table>
+      <thead>
+        <tr>
+          <th>Member Name</th>
+          <th>DDD-ID</th>
+          <th>Date of Service</th>
+          <th>Service</th>
+          <th>Status</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+  `;
+
+  response.items.forEach(function(item) {
+    html += `
+      <tr>
+        <td data-label="Member Name">${escapeHtml(item.memberName || '')}</td>
+        <td data-label="DDD-ID">${escapeHtml(item.dddId || '')}</td>
+        <td data-label="Date of Service">${escapeHtml(formatDateForDisplay(item.date || item.timestamp || ''))}</td>
+        <td data-label="Service">${escapeHtml(item.service || '')}</td>
+        <td data-label="Status">${getStatusChip(item.status || 'Pending')}</td>
+        <td data-label="Action">
+          <button class="btn-secondary open-my-report-btn" data-id="${escapeHtmlAttr(item.submissionId || '')}">Open</button>
+        </td>
+      </tr>
+    `;
+  });
+
+  html += `
+      </tbody>
+    </table>
+  `;
+
+  container.innerHTML = html;
+
+  container.querySelectorAll('.open-my-report-btn').forEach(function(button) {
+    button.addEventListener('click', function() {
+      const submissionId = this.getAttribute('data-id');
+      openMyReport(submissionId);
+    });
+  });
+}
+
+      function prevSpecialistPage() {
+        if (specialistPage > 1) {
+          specialistPage--;
+          loadMyReports();
+        }
+      }
+
+      function nextSpecialistPage() {
+        specialistPage++;
+        loadMyReports();
+      }
+
+      function openMyReport(submissionId) {
+        showLoading('Opening report...');
+        
+        google.script.run
+        .withSuccessHandler(function(details) {
+          hideLoading();
+          currentSpecialistReport = details;
+          renderSpecialistDetail(details);
+        })
+        .withFailureHandler(function(error) {
+          hideLoading();
+        })
+        .getMyReportDetails(appData.currentUserEmail, submissionId);
+      }
+
+      function renderSpecialistDetail(details) {
+        const card = document.getElementById('specialistDetailCard');
+        const container = document.getElementById('specialistDetailContent');
+        card.style.display = 'block';
+
+        const isEditable = details.status === 'Pending' || details.status === 'Denied';
+
+        let html = `
+          <div class="grid">
+            <div>
+              <label>Member Name</label>
+              <input type="text" id="edit_memberName" value="${escapeHtmlAttr(details.memberName)}" ${isEditable ? '' : 'readonly class="readonly"'}>
+            </div>
+            <div>
+              <label>DDD-ID</label>
+              <input type="text" id="edit_dddId" value="${escapeHtmlAttr(details.dddId || '')}" readonly class="readonly">
+            </div>
+            <div>
+              <label>Mentor Name</label>
+              <select id="edit_mentorName" ${isEditable ? '' : 'disabled'}></select>
+            </div>
+            <div>
+              <label>Service</label>
+              <select id="edit_service" ${isEditable ? '' : 'disabled'}></select>
+            </div>
+            <div>
+              <label>Date</label>
+              <input type="date" id="edit_date" value="${escapeHtmlAttr(normalizeDateForInput(details.date))}" ${isEditable ? '' : 'readonly class="readonly"'}>
+            </div>
+            <div>
+              <label>Start Time</label>
+              <input list="edit_startTime_list" id="edit_startTime" class="search-input" ${isEditable ? '' : 'readonly'}>
+              <datalist id="edit_startTime_list"></datalist>
+            </div>
+            <div>
+              <label>End Time</label>
+              <input list="edit_endTime_list" id="edit_endTime" class="search-input" ${isEditable ? '' : 'readonly'}>
+              <datalist id="edit_endTime_list"></datalist>
+            </div>
+            <div>
+              <label>Units</label>
+              <input type="text" id="edit_units" value="${escapeHtmlAttr(details.units)}" readonly class="readonly">
+            </div>
+            <div>
+              <label>Service Location</label>
+              <select id="edit_serviceLocation" ${isEditable ? '' : 'disabled'}></select>
+            </div>
+            <div class="full">
+              <label>ISP Outcome</label>
+              <input type="text" id="edit_ispOutcome" value="${escapeHtmlAttr(details.ispOutcome)}" readonly class="readonly">
+            </div>
+            <div>
+              <label>Medication Administered</label>
+              <select id="edit_medicationAdministered" ${isEditable ? '' : 'disabled'}></select>
+            </div>
+            <div>
+              <label>Status</label>
+              <div class="muted-box">${getStatusChip(details.status)}</div>
+            </div>
+            <div class="full">
+              <label>Supervisor Comment</label>
+              <div class="muted-box">${escapeHtml(details.supervisorComment || '') || '<span class="small">No comment</span>'}</div>
+            </div>
+          </div>
+
+          <div id="editTasksContainer"></div>
+        `;
+
+        container.innerHTML = html;
+
+        if (details.status === 'Approved') {
+  const btnRow = document.createElement('div');
+  btnRow.className = 'btn-row';
+  btnRow.style.marginTop = '16px';
+
+  const btn = document.createElement('button');
+  btn.className = 'btn-danger';
+  btn.textContent = 'Redownload Report';
+  btn.addEventListener('click', function() {
+    redownloadMyApprovedReport(details.submissionId);
+  });
+
+  btnRow.appendChild(btn);
+  container.appendChild(btnRow);
+}
+
+        populateSelectValue('edit_mentorName', appData.mentors, 'Select Mentor Name', details.mentorName);
+        populateSelectValue('edit_service', appData.services, 'Select Service', details.service);
+        fillDatalist('edit_startTime_list', appData.timeOptions);
+        fillDatalist('edit_endTime_list', appData.timeOptions);
+        document.getElementById('edit_startTime').value = details.startTime || '';
+        document.getElementById('edit_endTime').value = details.endTime || '';
+        populateSelectValue('edit_serviceLocation', appData.serviceLocations, 'Select Service Location', details.serviceLocation);
+        populateSelectValue('edit_medicationAdministered', appData.medicationOptions, 'Select Medication Option', details.medicationAdministered);
+
+        if (isEditable) {
+          document.getElementById('edit_service').addEventListener('change', updateEditISP);
+          document.getElementById('edit_startTime').addEventListener('change', calculateEditUnits);
+          document.getElementById('edit_endTime').addEventListener('change', calculateEditUnits);
+          document.getElementById('edit_memberName').addEventListener('change', function() {
+            updateEditDddId();
+            updateEditISP();
+            refreshEditStrategies();
+          });
+        }
+
+        renderEditableTasks(details.tasks, isEditable);
+
+        if (isEditable) {
+          container.insertAdjacentHTML('beforeend', `
+            <div class="btn-row">
+              <button class="btn-secondary" onclick="addEditTask()">Add Task</button>
+              <button class="btn-primary" onclick="saveMyReportEdits()">Save Changes</button>
+            </div>
+            <div id="specialistEditStatusMessage" class="status-message"></div>
+          `);
+        }
+      }
+
+      function renderEditableTasks(tasks, editable) {
+  const container = document.getElementById('editTasksContainer');
+  container.innerHTML = '<h3 style="margin-top:20px;">Tasks</h3>';
+
+  tasks.forEach(function(task, index) {
+    const id = 'editTask_' + index;
+
+    const html = `
+      <div class="task-card" id="${id}">
+        <div class="task-header">
+          <div class="task-title">Task ${index + 1}</div>
+          ${editable && index > 0 ? `<button type="button" class="btn-danger" onclick="removeEditTask('${id}')">Remove</button>` : ''}
+        </div>
+
+        <div class="grid">
+          <div>
+            <label>Location</label>
+            <select class="edit-task-location" ${editable ? '' : 'disabled'}></select>
+          </div>
+          <div>
+            <label>Activity</label>
+            <input list="activityList_edit_${index}" class="edit-task-activity search-input" ${editable ? '' : 'readonly'}>
+            <datalist id="activityList_edit_${index}"></datalist>
+          </div>
+          <div>
+            <label>Prompt Level</label>
+            <select class="edit-task-prompt" ${editable ? '' : 'disabled'}></select>
+          </div>
+          <div>
+            <label>Task</label>
+            <input type="text" class="edit-task-category readonly" readonly>
+          </div>
+          <div class="full">
+            <label>Strategy</label>
+            <select class="edit-task-strategy" ${editable ? '' : 'disabled'}></select>
+          </div>
+          <div class="full">
+            <label>Notes</label>
+            <textarea class="edit-task-notes" ${editable ? '' : 'readonly'}>${escapeHtml(task.notes || '')}</textarea>
+          </div>
+        </div>
+      </div>
+    `;
+
+    container.insertAdjacentHTML('beforeend', html);
+    populateTaskEditControls(document.getElementById(id), task, editable, index);
+  });
+}
+
+      function populateTaskEditControls(taskCard, task, editable, index) {
+  const locationSelect = taskCard.querySelector('.edit-task-location');
+  const activityInput = taskCard.querySelector('.edit-task-activity');
+  const activityListId = activityInput.getAttribute('list');
+  const activityList = document.getElementById(activityListId);
+  const promptSelect = taskCard.querySelector('.edit-task-prompt');
+  const strategySelect = taskCard.querySelector('.edit-task-strategy');
+  const categoryInput = taskCard.querySelector('.edit-task-category');
+
+  fillSelectElement(locationSelect, appData.taskLocations, 'Select Location');
+  fillSelectElement(promptSelect, appData.promptLevels, 'Select Prompt Level');
+  fillSelectElement(
+    strategySelect,
+    getStrategiesForMember(document.getElementById('edit_memberName').value.trim()),
+    'Select Strategy'
+  );
+
+  if (activityList) {
+    activityList.innerHTML = '';
+
+    appData.activityRows.forEach(function(row) {
+      const value = String(row[0] || '').trim();
+      if (!value) return;
+
+      const option = document.createElement('option');
+      option.value = value;
+      activityList.appendChild(option);
+    });
+  }
+
+  locationSelect.value = task.location || '';
+  activityInput.value = task.activity || '';
+  promptSelect.value = task.promptLevel || '';
+  strategySelect.value = task.strategy || '';
+  categoryInput.value = task.taskCategory || '';
+
+  function syncTaskCategory() {
+    const match = appData.activityRows.find(function(row) {
+      return String(row[0] || '').trim() === activityInput.value.trim();
+    });
+
+    categoryInput.value = match ? String(rowValue(match, 1)).trim() : '';
+  }
+
+  if (editable) {
+    activityInput.addEventListener('change', syncTaskCategory);
+    activityInput.addEventListener('input', syncTaskCategory);
+  }
+
+  syncTaskCategory();
+}
+
+function rowValue(row, index) {
+  return row && row.length > index ? row[index] : '';
+}
+
+      function refreshEditStrategies() {
+        document.querySelectorAll('.edit-task-strategy').forEach(function(select) {
+          const currentValue = select.value;
+          fillSelectElement(select, getStrategiesForMember(document.getElementById('edit_memberName').value.trim()), 'Select Strategy');
+          if ([...select.options].some(function(opt) { return opt.value === currentValue; })) {
+            select.value = currentValue;
+          }
+        });
+      }
+
+  function addEditTask() {
+  const container = document.getElementById('editTasksContainer');
+  const index = container.querySelectorAll('.task-card').length;
+
+  const task = {
+    location: '',
+    activity: '',
+    promptLevel: '',
+    taskCategory: '',
+    strategy: '',
+    notes: ''
+  };
+
+  const id = 'editTask_' + new Date().getTime();
+  const html = `
+    <div class="task-card" id="${id}">
+      <div class="task-header">
+        <div class="task-title">Task ${index + 1}</div>
+        <button type="button" class="btn-danger" onclick="removeEditTask('${id}')">Remove</button>
+      </div>
+
+      <div class="grid">
+        <div>
+          <label>Location</label>
+          <select class="edit-task-location"></select>
+        </div>
+        <div>
+          <label>Activity</label>
+          <input list="activityList_edit_${index}" class="edit-task-activity search-input">
+          <datalist id="activityList_edit_${index}"></datalist>
+        </div>
+        <div>
+          <label>Prompt Level</label>
+          <select class="edit-task-prompt"></select>
+        </div>
+        <div>
+          <label>Task</label>
+          <input type="text" class="edit-task-category readonly" readonly>
+        </div>
+        <div class="full">
+          <label>Strategy</label>
+          <select class="edit-task-strategy"></select>
+        </div>
+        <div class="full">
+          <label>Notes</label>
+          <textarea class="edit-task-notes"></textarea>
+        </div>
+      </div>
+    </div>
+  `;
+
+  container.insertAdjacentHTML('beforeend', html);
+  populateTaskEditControls(document.getElementById(id), task, true, index);
+  renumberEditTasks();
+}
+
+      function removeEditTask(id) {
+        const cards = document.querySelectorAll('#editTasksContainer .task-card');
+        if (cards.length === 1) {
+          showSpecialistEditError('At least one task is required.');
+          return;
+        }
+        const el = document.getElementById(id);
+        if (el) el.remove();
+        renumberEditTasks();
+      }
+
+      function renumberEditTasks() {
+        document.querySelectorAll('#editTasksContainer .task-card').forEach(function(card, index) {
+          card.querySelector('.task-title').textContent = 'Task ' + (index + 1);
+          const header = card.querySelector('.task-header');
+          const btn = header.querySelector('.btn-danger');
+          if (index === 0 && btn) btn.remove();
+        });
+      }
+
+      function updateEditISP() {
+        const memberName = document.getElementById('edit_memberName').value.trim();
+        const service = document.getElementById('edit_service').value;
+        const matches = appData.ispRows.filter(function(row) {
+          return String(row[0] || '').trim() === memberName &&
+                 String(row[1] || '').trim() === service;
+        });
+
+        const outcomes = matches.map(function(row) {
+          return String(row[2] || '').trim();
+        }).filter(Boolean);
+
+        document.getElementById('edit_ispOutcome').value = outcomes.join(' | ');
+      }
+
+      function calculateEditUnits() {
+        const start = document.getElementById('edit_startTime').value;
+        const end = document.getElementById('edit_endTime').value;
+        if (!start || !end) {
+          document.getElementById('edit_units').value = '';
+          return;
+        }
+        const units = (convertDisplayTimeToMinutes(end) - convertDisplayTimeToMinutes(start)) / 15;
+        document.getElementById('edit_units').value = units > 0 ? units : '';
+      }
+
+      function collectEditTasks() {
+        const tasks = [];
+        document.querySelectorAll('#editTasksContainer .task-card').forEach(function(card) {
+          tasks.push({
+            location: card.querySelector('.edit-task-location').value,
+            activity: card.querySelector('.edit-task-activity').value,
+            promptLevel: card.querySelector('.edit-task-prompt').value,
+            taskCategory: card.querySelector('.edit-task-category').value,
+            strategy: card.querySelector('.edit-task-strategy').value,
+            notes: card.querySelector('.edit-task-notes').value.trim()
+          });
+        });
+        return tasks;
+      }
+
+      function saveMyReportEdits() {
+  if (!currentSpecialistReport) return;
+  clearToast();
+
+  const payload = {
+    submissionId: currentSpecialistReport.submissionId,
+    mentorName: document.getElementById('edit_mentorName').value.trim(),
+    memberName: document.getElementById('edit_memberName').value.trim(),
+    dddId: document.getElementById('edit_dddId').value.trim(),
+    service: document.getElementById('edit_service').value,
+    date: document.getElementById('edit_date').value,
+    startTime: document.getElementById('edit_startTime').value,
+    endTime: document.getElementById('edit_endTime').value,
+    units: document.getElementById('edit_units').value,
+    serviceLocation: document.getElementById('edit_serviceLocation').value,
+    ispOutcome: document.getElementById('edit_ispOutcome').value,
+    medicationAdministered: document.getElementById('edit_medicationAdministered').value,
+    signature: document.getElementById('edit_mentorName').value.trim(),
+    tasks: collectEditTasks()
+  };
+
+  const validationError = validateClientPayload(payload);
+  if (validationError) {
+    showSpecialistEditError(validationError);
+    showToast(validationError, 'error');
+    return;
+  }
+
+  showLoading('Saving changes...');
+
+  google.script.run
+    .withSuccessHandler(function(response) {
+      hideLoading();
+      showSpecialistEditSuccess(response.message || 'Changes saved successfully.');
+      showToast(response.message || 'Changes saved successfully.', 'success');
+      document.getElementById('specialistDetailCard').style.display = 'none';
+      currentSpecialistReport = null;
+      loadMyReports();
+    })
+    .withFailureHandler(function(error) {
+      hideLoading();
+      showSpecialistEditError(error.message || 'Failed to save report.');
+      showToast(error.message || 'Failed to save report.', 'error');
+    })
+    .updateMyReport(appData.currentUserEmail, payload);
+}
+
+      function showSpecialistEditSuccess(message) {
+        const el = document.getElementById('specialistEditStatusMessage');
+        if (el) {
+          el.textContent = message;
+          el.className = 'status-message success';
+        }
+      }
+
+      function showSpecialistEditError(message) {
+        const el = document.getElementById('specialistEditStatusMessage');
+        if (el) {
+          el.textContent = message;
+          el.className = 'status-message error';
+        }
+      }
+
+      function runSupervisorSearch() {
+  const term = document.getElementById('supervisorSearchInput').value.trim().toLowerCase();
+
+  supervisorPage = 1;
+
+  filteredSupervisorReports = allSupervisorReports.filter(function(item) {
+    return String(item.memberName || '').toLowerCase().includes(term) ||
+           String(item.dddId || '').toLowerCase().includes(term) ||
+           String(item.service || '').toLowerCase().includes(term) ||
+           String(item.serviceLocation || '').toLowerCase().includes(term) ||
+           String(item.status || '').toLowerCase().includes(term);
+  });
+
+  renderSupervisorReportsFromLocal();
+}
+
+      function clearSupervisorSearch() {
+  document.getElementById('supervisorSearchInput').value = '';
+  supervisorSearch = '';
+  supervisorPage = 1;
+  filteredSupervisorReports = allSupervisorReports;
+  renderSupervisorReportsFromLocal();
+}
+
+      function loadSupervisorReports() {
+  if (!appData.isSupervisor) return;
+
+  showLoading('Loading supervisor reports.');
+
+  google.script.run
+    .withSuccessHandler(function(response) {
+      hideLoading();
+
+      allSupervisorReports = response.items || [];
+      filteredSupervisorReports = allSupervisorReports;
+      supervisorReportDetailsMap = response.detailsMap || {};
+      supervisorPage = 1;
+
+      renderSupervisorReportsFromLocal();
+    })
+    .withFailureHandler(function(error) {
+      hideLoading();
+
+      const container = document.getElementById('supervisorReportsList');
+      if (container) {
+        container.innerHTML =
+          '<div class="empty">Failed to load supervisor reports: ' +
+          ((error && error.message) || 'Unknown error') +
+          '</div>';
+      }
+    })
+    .getSupervisorReports(appData.currentUserEmail, 1, '');
+}
+
+function parseSupervisorServiceDate(value) {
+  if (!value) return 0;
+
+  if (value instanceof Date && !isNaN(value.getTime())) {
+    return value.getTime();
+  }
+
+  let text = String(value).trim();
+  text = text.replace(/^\+/, '');
+
+  // Fix malformed values like 202026-04 or 202026-04-15
+  let badYearMatch = text.match(/^20(\d{4})-(\d{1,2})(?:-(\d{1,2}))?$/);
+  if (badYearMatch) {
+    return new Date(
+      Number(badYearMatch[1].slice(0, 4)),
+      Number(badYearMatch[2]) - 1,
+      Number(badYearMatch[3] || 1)
+    ).getTime();
+  }
+
+  // Handles yyyy-mm-dd
+  let match = text.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (match) {
+    return new Date(
+      Number(match[1]),
+      Number(match[2]) - 1,
+      Number(match[3])
+    ).getTime();
+  }
+
+  // Handles mm/dd/yyyy
+  match = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (match) {
+    return new Date(
+      Number(match[3]),
+      Number(match[1]) - 1,
+      Number(match[2])
+    ).getTime();
+  }
+
+  const fallback = new Date(text);
+  return isNaN(fallback.getTime()) ? 0 : fallback.getTime();
+}
+
+function toggleSupervisorDateSort() {
+  supervisorDateSort =
+    supervisorDateSort === 'desc'
+      ? 'asc'
+      : 'desc';
+
+  supervisorPage = 1;
+  renderSupervisorReportsFromLocal();
+}
+
+function refreshSupervisorLocalReportAfterEdit(payload) {
+  if (!payload || !payload.submissionId) return;
+
+  function updateItem(item) {
+    if (!item || item.submissionId !== payload.submissionId) return item;
+
+    item.memberName = payload.memberName || item.memberName;
+    item.dddId = payload.dddId || item.dddId;
+    item.mentorName = payload.mentorName || item.mentorName;
+    item.service = payload.service || item.service;
+    item.date = payload.date || item.date;
+    item.serviceLocation = payload.serviceLocation || item.serviceLocation;
+
+    return item;
+  }
+
+  allSupervisorReports = allSupervisorReports.map(updateItem);
+  filteredSupervisorReports = filteredSupervisorReports.map(updateItem);
+
+  if (supervisorReportDetailsMap[payload.submissionId]) {
+    supervisorReportDetailsMap[payload.submissionId].memberName = payload.memberName;
+    supervisorReportDetailsMap[payload.submissionId].dddId = payload.dddId;
+    supervisorReportDetailsMap[payload.submissionId].mentorName = payload.mentorName;
+    supervisorReportDetailsMap[payload.submissionId].service = payload.service;
+    supervisorReportDetailsMap[payload.submissionId].date = payload.date;
+    supervisorReportDetailsMap[payload.submissionId].serviceLocation = payload.serviceLocation;
+    supervisorReportDetailsMap[payload.submissionId].ispOutcome = payload.ispOutcome;
+    supervisorReportDetailsMap[payload.submissionId].medicationAdministered = payload.medicationAdministered;
+    supervisorReportDetailsMap[payload.submissionId].tasks = payload.tasks || [];
+  }
+
+  supervisorPage = 1;
+  renderSupervisorReportsFromLocal();
+}
+
+function renderSupervisorReportsFromLocal() {
+  const pageSize = 5;
+
+  const sortedReports = (filteredSupervisorReports || []).slice().sort(function(a, b) {
+    const dateA = parseSupervisorServiceDate(a.date);
+    const dateB = parseSupervisorServiceDate(b.date);
+
+    if (supervisorDateSort === 'asc') {
+      return dateA - dateB;
+    }
+
+    return dateB - dateA;
+  });
+
+  const totalPages = Math.max(1, Math.ceil(sortedReports.length / pageSize));
+
+  if (supervisorPage > totalPages) {
+    supervisorPage = totalPages;
+  }
+
+  const start = (supervisorPage - 1) * pageSize;
+  const items = sortedReports.slice(start, start + pageSize);
+
+  renderSupervisorReports({
+    items: items,
+    page: supervisorPage,
+    totalPages: totalPages,
+    hasPrev: supervisorPage > 1,
+    hasNext: supervisorPage < totalPages
+  });
+
+  const jumpInput = document.getElementById('supervisorPageJumpInput');
+   if (jumpInput) {
+   jumpInput.value = supervisorPage;
+  }
+}
+
+      function renderSupervisorReports(response) {
+  const container = document.getElementById('supervisorReportsList');
+  const pageInfo = document.getElementById('supervisorPageInfo');
+  const prevBtn = document.getElementById('supervisorPrevBtn');
+  const nextBtn = document.getElementById('supervisorNextBtn');
+
+  if (!container) return;
+
+  container.innerHTML = '';
+
+  if (pageInfo) {
+    pageInfo.textContent = 'Page ' + (response.page || 1) + ' of ' + (response.totalPages || 1);
+  }
+
+  if (prevBtn) prevBtn.disabled = !response.hasPrev;
+  if (nextBtn) nextBtn.disabled = !response.hasNext;
+
+  if (!response || !response.items || response.items.length === 0) {
+    container.innerHTML = '<div class="empty">No reports found for your assigned center(s).</div>';
+    return;
+  }
+
+  let html = `
+    <table>
+      <thead>
+        <tr>
+          <th>Member Name</th>
+          <th>DDD-ID</th>
+          <th>
+  <span class="filter-th">
+    Date of Service
+    <button
+      type="button"
+      class="date-filter-btn"
+      title="Sort Date of Service"
+      onclick="toggleSupervisorDateSort()"
+    >
+      ⏷
+    </button>
+  </span>
+</th>
+          <th>Service</th>
+          <th>Center</th>
+          <th>Status</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+  `;
+
+  response.items.forEach(function(item) {
+    html += `
+      <tr>
+        <td data-label="Member Name">${escapeHtml(item.memberName || '')}</td>
+        <td data-label="DDD-ID">${escapeHtml(item.dddId || '')}</td>
+        <td data-label="Date of Service">${escapeHtml(formatDateForDisplay(item.date || ''))}</td>
+        <td data-label="Service">${escapeHtml(item.service || '')}</td>
+        <td data-label="Center">${escapeHtml(item.serviceLocation || '')}</td>
+        <td data-label="Status">${getStatusChip(item.status || 'Pending')}</td>
+        <td data-label="Action">
+         <a
+  href="${appData.webAppUrl}?view=supervisorReport&submissionId=${encodeURIComponent(item.submissionId)}"
+  class="btn-primary open-supervisor-report-btn"
+  data-id="${escapeHtmlAttr(item.submissionId)}"
+  onclick="event.preventDefault(); openSupervisorReport('${escapeHtmlAttr(item.submissionId)}');"
+  style="
+    display:inline-block;
+    text-decoration:none;
+    padding:8px 14px;
+    border-radius:8px;
+    color:#fff;
+    background:#4F46E5;
+    font-weight:600;
+  "
+>
+  Open
+</a>
+        </td>
+      </tr>
+    `;
+  });
+
+  html += `
+      </tbody>
+    </table>
+  `;
+
+  container.innerHTML = html;
+
+  container.querySelectorAll('.open-supervisor-report-btn').forEach(function(button) {
+    button.addEventListener('click', function() {
+      const submissionId = this.getAttribute('data-id');
+      openSupervisorReport(submissionId);
+    });
+  });
+}
+
+      function prevSupervisorPage() {
+  if (supervisorPage > 1) {
+    supervisorPage--;
+    renderSupervisorReportsFromLocal();
+  }
+}
+
+      function nextSupervisorPage() {
+  supervisorPage++;
+  renderSupervisorReportsFromLocal();
+}
+
+function jumpToSupervisorPage() {
+  const input = document.getElementById('supervisorPageJumpInput');
+  const value = Number(input.value);
+
+  const totalPages = Math.max(
+    1,
+    Math.ceil((filteredSupervisorReports || []).length / 5)
+  );
+
+  if (!value || value < 1 || value > totalPages) {
+    showToast('Enter a page number between 1 and ' + totalPages + '.', 'error');
+    return;
+  }
+
+  supervisorPage = value;
+  renderSupervisorReportsFromLocal();
+}
+
+    function openSupervisorReport(submissionId) {
+      const supervisorCommentBox = document.getElementById('supervisorComment');
+      if (supervisorCommentBox) {
+        supervisorCommentBox.value = '';
+      }
+      
+      const supervisorStatusMessage = document.getElementById('supervisorStatusMessage');
+      if (supervisorStatusMessage) {
+        supervisorStatusMessage.textContent = '';
+        supervisorStatusMessage.className = 'status-message';
+      }
+      
+      const details = supervisorReportDetailsMap[submissionId];
+      
+      if (!details) {
+        showToast('Report details are not available. Please refresh the supervisor list.', 'error');
+        return;
+      }
+      
+      currentSupervisorReport = details;
+      renderSupervisorDetail(details);
+    }
+
+function checkBrowserSupervisorView() {
+  const params = new URLSearchParams(window.location.search);
+  const submissionId = params.get('submissionId');
+
+  if (!submissionId) return;
+
+  document.body.innerHTML = `
+    <div id="standaloneSupervisorRoot" style="padding:24px;font-family:Inter,Arial,sans-serif;background:#f5f7fb;min-height:100vh;">
+      <div style="max-width:1100px;margin:0 auto;">
+        <div style="background:#ffffff;border:1px solid #d9deea;border-radius:18px;padding:20px;">
+          <h2 style="color:#5b5ce2;margin-top:0;">Supervisor Report Detail</h2>
+          <div id="standaloneSupervisorContent">Loading report...</div>
+
+          <div style="margin-top:20px;">
+            <label style="font-weight:600;display:block;margin-bottom:6px;">Supervisor Comment</label>
+            <textarea id="supervisorComment" style="width:100%;min-height:110px;border:1px solid #d9deea;border-radius:14px;padding:12px 14px;font:inherit;"></textarea>
+          </div>
+
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;">
+            <button onclick="handleReviewAction('Approved')" style="border:none;border-radius:12px;padding:10px 14px;background:#5b5ce2;color:#fff;cursor:pointer;">Approve</button>
+            <button onclick="downloadCurrentSupervisorPdf()" style="border:1px solid #d9deea;border-radius:12px;padding:10px 14px;background:#fff;cursor:pointer;">Download PDF</button>
+            <button onclick="handleReviewAction('Denied')" style="border:none;border-radius:12px;padding:10px 14px;background:#fee4e2;color:#d92d20;cursor:pointer;">Deny</button>
+          </div>
+
+          <div id="supervisorStatusMessage" style="margin-top:12px;font-weight:600;"></div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  google.script.run
+    .withSuccessHandler(function(details) {
+      currentSupervisorReport = details;
+
+      const container = document.getElementById('standaloneSupervisorContent');
+
+      container.innerHTML = `
+        <div class="grid">
+          <div>
+            <label>Member Name</label>
+            <input type="text" id="sup_memberName" value="${escapeHtmlAttr(details.memberName)}">
+          </div>
+
+          <div>
+            <label>DDD-ID</label>
+            <input type="text" id="sup_dddId" value="${escapeHtmlAttr(details.dddId || '')}" readonly class="readonly">
+          </div>
+
+          <div>
+            <label>Mentor Name</label>
+            <select id="sup_mentorName"></select>
+          </div>
+
+          <div>
+            <label>Service</label>
+            <select id="sup_service"></select>
+          </div>
+
+          <div>
+            <label>Date</label>
+            <input type="date" id="sup_date" value="${escapeHtmlAttr(normalizeDateForInput(details.date))}">
+          </div>
+
+          <div>
+            <label>Start Time</label>
+            <input list="sup_startTime_list" id="sup_startTime" class="search-input" value="${escapeHtmlAttr(details.startTime)}">
+            <datalist id="sup_startTime_list"></datalist>
+          </div>
+
+          <div>
+            <label>End Time</label>
+            <input list="sup_endTime_list" id="sup_endTime" class="search-input" value="${escapeHtmlAttr(details.endTime)}">
+            <datalist id="sup_endTime_list"></datalist>
+          </div>
+
+          <div>
+            <label>Units</label>
+            <input type="text" id="sup_units" value="${escapeHtmlAttr(details.units)}" readonly class="readonly">
+          </div>
+
+          <div>
+            <label>Service Location</label>
+            <select id="sup_serviceLocation"></select>
+          </div>
+
+          <div class="full">
+            <label>ISP Outcome</label>
+            <input type="text" id="sup_ispOutcome" value="${escapeHtmlAttr(details.ispOutcome)}" readonly class="readonly">
+          </div>
+
+          <div>
+            <label>Medication Administered</label>
+            <select id="sup_medicationAdministered"></select>
+          </div>
+
+          <div>
+            <label>Status</label>
+            <div class="muted-box">${getStatusChip(details.status)}</div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:18px;">
+          <h2>Tasks</h2>
+          <div id="supervisorTasksContainer"></div>
+        </div>
+      `;
+
+      populateSelectValue('sup_mentorName', appData.mentors, 'Select Mentor Name', details.mentorName);
+      populateSelectValue('sup_service', appData.services, 'Select Service', details.service);
+      populateSelectValue('sup_serviceLocation', appData.serviceLocations, 'Select Service Location', details.serviceLocation);
+      populateSelectValue('sup_medicationAdministered', appData.medicationOptions, 'Select Medication Option', details.medicationAdministered);
+
+      fillDatalist('sup_startTime_list', appData.timeOptions);
+      fillDatalist('sup_endTime_list', appData.timeOptions);
+
+      const tasksContainer = document.getElementById('supervisorTasksContainer');
+      tasksContainer.innerHTML = '';
+
+      (details.tasks || []).forEach(function(task, index) {
+        const taskId = 'sup_task_' + (index + 1);
+
+        const taskHtml = `
+          <div class="task-card" id="${taskId}">
+            <div class="task-header">
+              <div class="task-title">Task ${index + 1}</div>
+            </div>
+
+            <div class="grid">
+              <div>
+                <label>Location</label>
+                <select class="sup-task-location"></select>
+              </div>
+
+              <div>
+                <label>Activity</label>
+                <select class="sup-task-activity"></select>
+              </div>
+
+              <div>
+                <label>Prompt Level</label>
+                <select class="sup-task-prompt"></select>
+              </div>
+
+              <div>
+                <label>Task</label>
+                <input type="text" class="sup-task-category readonly" readonly>
+              </div>
+
+              <div class="full">
+                <label>Strategy</label>
+                <select class="sup-task-strategy"></select>
+              </div>
+
+              <div class="full">
+                <label>Notes</label>
+                <textarea class="sup-task-notes">${escapeHtml(task.notes || '')}</textarea>
+              </div>
+            </div>
+          </div>
+        `;
+
+        tasksContainer.insertAdjacentHTML('beforeend', taskHtml);
+        populateSupervisorTaskControls(document.getElementById(taskId), task);
+      });
+
+      const supervisorCommentBox = document.getElementById('supervisorComment');
+      if (supervisorCommentBox) {
+        supervisorCommentBox.value =
+          details.status === 'Denied'
+            ? (details.supervisorComment || '')
+            : '';
+      }
+    })
+    .withFailureHandler(function(error) {
+      document.getElementById('standaloneSupervisorContent').innerHTML =
+        (error && error.message) || 'Failed to load report.';
+    })
+    .getSupervisorReportDetails(appData.currentUserEmail, submissionId);
+}
+
+function isStandaloneSupervisorReportView() {
+  const params = new URLSearchParams(window.location.search);
+
+  return params.get('view') === 'supervisorReport' &&
+         params.get('submissionId');
+}
+
+
+    function renderSupervisorDetail(details) {
+  const card = document.getElementById('supervisorDetailCard');
+  const container = document.getElementById('supervisorDetailContent');
+
+  card.style.display = 'block';
+  container.innerHTML = '';
+
+  currentSupervisorReport = details;
+
+  latestGeminiReviewText = '';
+
+  const geminiModal = document.getElementById('geminiModal');
+  if (geminiModal) {
+    geminiModal.style.display = 'none';
+  }
+
+  const geminiOutput = document.getElementById('geminiReviewOutput');
+  if (geminiOutput) {
+    geminiOutput.textContent = 'Gemini response will appear here.';
+  }
+
+  const geminiQuestion = document.getElementById('geminiQuestionInput');
+  if (geminiQuestion) {
+    geminiQuestion.value = '';
+  }
+
+  let html = `
+    <div class="grid">
+      <div>
+        <label>Member Name</label>
+        <input type="text" id="sup_memberName" value="${escapeHtmlAttr(details.memberName)}">
+      </div>
+
+      <div>
+        <label>DDD-ID</label>
+        <input type="text" id="sup_dddId" value="${escapeHtmlAttr(details.dddId || '')}" readonly class="readonly">
+      </div>
+
+      <div>
+        <label>Mentor Name</label>
+        <select id="sup_mentorName"></select>
+      </div>
+
+      <div>
+        <label>Service</label>
+        <select id="sup_service"></select>
+      </div>
+
+      <div>
+        <label>Date</label>
+        <input type="date" id="sup_date" value="${escapeHtmlAttr(normalizeDateForInput(details.date))}">
+      </div>
+
+      <div>
+        <label>Start Time</label>
+        <input list="sup_startTime_list" id="sup_startTime" class="search-input" value="${escapeHtmlAttr(details.startTime)}">
+        <datalist id="sup_startTime_list"></datalist>
+      </div>
+
+      <div>
+        <label>End Time</label>
+        <input list="sup_endTime_list" id="sup_endTime" class="search-input" value="${escapeHtmlAttr(details.endTime)}">
+        <datalist id="sup_endTime_list"></datalist>
+      </div>
+
+      <div>
+        <label>Units</label>
+        <input type="text" id="sup_units" value="${escapeHtmlAttr(details.units)}" readonly class="readonly">
+      </div>
+
+      <div>
+        <label>Service Location</label>
+        <select id="sup_serviceLocation"></select>
+      </div>
+
+      <div class="full">
+        <label>ISP Outcome</label>
+        <input type="text" id="sup_ispOutcome" value="${escapeHtmlAttr(details.ispOutcome)}" readonly class="readonly">
+      </div>
+
+      <div>
+        <label>Medication Administered</label>
+        <select id="sup_medicationAdministered"></select>
+      </div>
+
+      <div>
+        <label>Status</label>
+        <div class="muted-box">${getStatusChip(details.status)}</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:18px;">
+      <h2>Tasks</h2>
+      <div id="supervisorTasksContainer"></div>
+      <div class="btn-row">
+        <button class="btn-secondary" type="button" onclick="addSupervisorTask()">Add Task</button>
+      </div>
+    </div>
+  `;
+
+  container.innerHTML = html;
+
+  populateSelectValue('sup_mentorName', appData.mentors, 'Select Mentor Name', details.mentorName);
+  populateSelectValue('sup_service', appData.services, 'Select Service', details.service);
+  populateSelectValue('sup_serviceLocation', appData.serviceLocations, 'Select Service Location', details.serviceLocation);
+  populateSelectValue('sup_medicationAdministered', appData.medicationOptions, 'Select Medication Option', details.medicationAdministered);
+
+  fillDatalist('sup_startTime_list', appData.timeOptions);
+  fillDatalist('sup_endTime_list', appData.timeOptions);
+
+  document.getElementById('sup_memberName').addEventListener('change', function() {
+    updateSupervisorDddId();
+    updateSupervisorISP();
+    refreshSupervisorStrategies();
+  });
+
+  document.getElementById('sup_service').addEventListener('change', updateSupervisorISP);
+  document.getElementById('sup_startTime').addEventListener('change', calculateSupervisorUnits);
+  document.getElementById('sup_endTime').addEventListener('change', calculateSupervisorUnits);
+
+  const tasksContainer = document.getElementById('supervisorTasksContainer');
+  tasksContainer.innerHTML = '';
+
+  (details.tasks || []).forEach(function(task, index) {
+    const taskId = 'sup_task_' + (index + 1);
+
+    const taskHtml = `
+      <div class="task-card" id="${taskId}">
+        <div class="task-header">
+          <div class="task-title">Task ${index + 1}</div>
+          ${index === 0 ? '' : `<button type="button" class="btn-danger" onclick="removeSupervisorTask('${taskId}')">Remove</button>`}
+        </div>
+
+        <div class="grid">
+          <div>
+            <label>Location</label>
+            <select class="sup-task-location"></select>
+          </div>
+
+          <div>
+            <label>Activity</label>
+            <select class="sup-task-activity"></select>
+          </div>
+
+          <div>
+            <label>Prompt Level</label>
+            <select class="sup-task-prompt"></select>
+          </div>
+
+          <div>
+            <label>Task</label>
+            <input type="text" class="sup-task-category readonly" readonly>
+          </div>
+
+          <div class="full">
+            <label>Strategy</label>
+            <select class="sup-task-strategy"></select>
+          </div>
+
+          <div class="full">
+            <label>Notes</label>
+            <textarea class="sup-task-notes">${escapeHtml(task.notes || '')}</textarea>
+          </div>
+        </div>
+      </div>
+    `;
+
+    tasksContainer.insertAdjacentHTML('beforeend', taskHtml);
+    populateSupervisorTaskControls(document.getElementById(taskId), task);
+  });
+
+  renumberSupervisorTasks();
+
+  const supervisorCommentBox = document.getElementById('supervisorComment');
+  if (supervisorCommentBox) {
+  supervisorCommentBox.value = report.status === 'Denied'
+    ? (report.supervisorComment || '')
+    : '';
+}
+
+}
+
+      function renderSupervisorTasks(tasks) {
+        const container = document.getElementById('supervisorTasksContainer');
+        container.innerHTML = '<h3 style="margin-top:20px;">Tasks</h3>';
+
+        tasks.forEach(function(task, index) {
+          const id = 'supTask_' + index;
+
+          const html = `
+            <div class="task-card" id="${id}">
+              <div class="task-header">
+                <div class="task-title">Task ${index + 1}</div>
+                ${index > 0 ? `<button type="button" class="btn-danger" onclick="removeSupervisorTask('${id}')">Remove</button>` : ''}
+              </div>
+
+              <div class="grid">
+                <div>
+                  <label>Location</label>
+                  <select class="sup-task-location"></select>
+                </div>
+                <div>
+                  <label>Activity</label>
+                  <select class="sup-task-activity"></select>
+                </div>
+                <div>
+                  <label>Prompt Level</label>
+                  <select class="sup-task-prompt"></select>
+                </div>
+                <div>
+                  <label>Task</label>
+                  <input type="text" class="sup-task-category readonly" value="${escapeHtmlAttr(task.taskCategory)}" readonly>
+                </div>
+                <div class="full">
+                  <label>Strategy</label>
+                  <select class="sup-task-strategy"></select>
+                </div>
+                <div class="full">
+                  <label>Notes</label>
+                  <textarea class="sup-task-notes">${escapeHtml(task.notes)}</textarea>
+                </div>
+              </div>
+            </div>
+          `;
+
+          container.insertAdjacentHTML('beforeend', html);
+          populateSupervisorTaskControls(document.getElementById(id), task);
+        });
+
+        container.insertAdjacentHTML('beforeend', `
+          <div class="btn-row">
+            <button class="btn-secondary" onclick="addSupervisorTask()">Add Task</button>
+          </div>
+        `);
+      }
+
+      function populateSupervisorTaskControls(taskCard, task) {
+  const locationSelect = taskCard.querySelector('.sup-task-location');
+  const activitySelect = taskCard.querySelector('.sup-task-activity');
+  const promptSelect = taskCard.querySelector('.sup-task-prompt');
+  const strategySelect = taskCard.querySelector('.sup-task-strategy');
+  const categoryInput = taskCard.querySelector('.sup-task-category');
+
+  fillSelectElement(locationSelect, appData.taskLocations, 'Select Location');
+  fillSelectElement(promptSelect, appData.promptLevels, 'Select Prompt Level');
+
+  fillSelectElement(activitySelect, appData.activityRows.map(function(row) {
+    return String(row[0] || '').trim();
+  }).filter(Boolean), 'Select Activity');
+
+  fillSelectElement(
+    strategySelect,
+    getStrategiesForMember(document.getElementById('sup_memberName').value.trim()),
+    'Select Strategy'
+  );
+
+  locationSelect.value = task.location || '';
+  activitySelect.value = task.activity || '';
+  promptSelect.value = task.promptLevel || '';
+  strategySelect.value = task.strategy || '';
+
+  function syncSupervisorTaskCategory() {
+    const match = appData.activityRows.find(function(row) {
+      return String(row[0] || '').trim() === activitySelect.value.trim();
+    });
+
+    categoryInput.value = match
+      ? String(rowValue(match, 1)).trim()
+      : (task.taskCategory || '');
+  }
+
+  activitySelect.addEventListener('change', syncSupervisorTaskCategory);
+  syncSupervisorTaskCategory();
+}
+
+
+      function addSupervisorTask() {
+        const container = document.getElementById('supervisorTasksContainer');
+        const currentCount = container.querySelectorAll('.task-card').length;
+        const buttonRow = container.querySelector('.btn-row');
+        if (buttonRow) buttonRow.remove();
+
+        const id = 'supTask_' + new Date().getTime();
+
+        const html = `
+          <div class="task-card" id="${id}">
+            <div class="task-header">
+              <div class="task-title">Task ${currentCount + 1}</div>
+              <button type="button" class="btn-danger" onclick="removeSupervisorTask('${id}')">Remove</button>
+            </div>
+
+            <div class="grid">
+              <div>
+                <label>Location</label>
+                <select class="sup-task-location"></select>
+              </div>
+              <div>
+                <label>Activity</label>
+                <select class="sup-task-activity"></select>
+              </div>
+              <div>
+                <label>Prompt Level</label>
+                <select class="sup-task-prompt"></select>
+              </div>
+              <div>
+                <label>Task</label>
+                <input type="text" class="sup-task-category readonly" readonly>
+              </div>
+              <div class="full">
+                <label>Strategy</label>
+                <select class="sup-task-strategy"></select>
+              </div>
+              <div class="full">
+                <label>Notes</label>
+                <textarea class="sup-task-notes"></textarea>
+              </div>
+            </div>
+          </div>
+        `;
+
+        container.insertAdjacentHTML('beforeend', html);
+
+        populateSupervisorTaskControls(document.getElementById(id), {
+          location: '',
+          activity: '',
+          promptLevel: '',
+          taskCategory: '',
+          strategy: '',
+          notes: ''
+        });
+
+        container.insertAdjacentHTML('beforeend', `
+          <div class="btn-row">
+            <button class="btn-secondary" onclick="addSupervisorTask()">Add Task</button>
+          </div>
+        `);
+
+        renumberSupervisorTasks();
+      }
+
+      function removeSupervisorTask(id) {
+        const cards = document.querySelectorAll('#supervisorTasksContainer .task-card');
+        if (cards.length === 1) {
+          showSupervisorStatus('At least one task is required.', true);
+          return;
+        }
+        const el = document.getElementById(id);
+        if (el) el.remove();
+        renumberSupervisorTasks();
+      }
+
+      function renumberSupervisorTasks() {
+        document.querySelectorAll('#supervisorTasksContainer .task-card').forEach(function(card, index) {
+          card.querySelector('.task-title').textContent = 'Task ' + (index + 1);
+          const header = card.querySelector('.task-header');
+          const btn = header.querySelector('.btn-danger');
+          if (index === 0 && btn) btn.remove();
+        });
+      }
+
+      function refreshSupervisorStrategies() {
+        document.querySelectorAll('.sup-task-strategy').forEach(function(select) {
+          const currentValue = select.value;
+          fillSelectElement(select, getStrategiesForMember(document.getElementById('sup_memberName').value.trim()), 'Select Strategy');
+          if ([...select.options].some(function(opt) { return opt.value === currentValue; })) {
+            select.value = currentValue;
+          }
+        });
+      }
+
+      function updateSupervisorISP() {
+        const memberName = document.getElementById('sup_memberName').value.trim();
+        const service = document.getElementById('sup_service').value;
+        const matches = appData.ispRows.filter(function(row) {
+          return String(row[0] || '').trim() === memberName &&
+                 String(row[1] || '').trim() === service;
+        });
+
+        const outcomes = matches.map(function(row) {
+          return String(row[2] || '').trim();
+        }).filter(Boolean);
+
+        document.getElementById('sup_ispOutcome').value = outcomes.join(' | ');
+      }
+
+      function calculateSupervisorUnits() {
+        const start = document.getElementById('sup_startTime').value;
+        const end = document.getElementById('sup_endTime').value;
+        if (!start || !end) {
+          document.getElementById('sup_units').value = '';
+          return;
+        }
+        const units = (convertDisplayTimeToMinutes(end) - convertDisplayTimeToMinutes(start)) / 15;
+        document.getElementById('sup_units').value = units > 0 ? units : '';
+      }
+
+      function collectSupervisorTasks() {
+        const tasks = [];
+        document.querySelectorAll('#supervisorTasksContainer .task-card').forEach(function(card) {
+          tasks.push({
+            location: card.querySelector('.sup-task-location').value,
+            activity: card.querySelector('.sup-task-activity').value,
+            promptLevel: card.querySelector('.sup-task-prompt').value,
+            taskCategory: card.querySelector('.sup-task-category').value,
+            strategy: card.querySelector('.sup-task-strategy').value,
+            notes: card.querySelector('.sup-task-notes').value.trim()
+          });
+        });
+        return tasks;
+      }
+
+      function saveSupervisorEdits() {
+  if (!currentSupervisorReport) return;
+  clearToast();
+
+  const payload = {
+    submissionId: currentSupervisorReport.submissionId,
+    mentorName: document.getElementById('sup_mentorName').value.trim(),
+    memberName: document.getElementById('sup_memberName').value.trim(),
+    dddId: document.getElementById('sup_dddId').value.trim(),
+    service: document.getElementById('sup_service').value,
+    date: document.getElementById('sup_date').value,
+    startTime: document.getElementById('sup_startTime').value,
+    endTime: document.getElementById('sup_endTime').value,
+    units: document.getElementById('sup_units').value,
+    serviceLocation: document.getElementById('sup_serviceLocation').value,
+    ispOutcome: document.getElementById('sup_ispOutcome').value,
+    medicationAdministered: document.getElementById('sup_medicationAdministered').value,
+    signature: document.getElementById('sup_mentorName').value.trim(),
+    tasks: collectSupervisorTasks()
+  };
+
+  const validationError = validateClientPayload(payload);
+  if (validationError) {
+    showSupervisorStatus(validationError, true);
+    showToast(validationError, 'error');
+    return;
+  }
+
+  showLoading('Saving changes...');
+
+  google.script.run
+    .withSuccessHandler(function(response) {
+      hideLoading();
+
+     showSupervisorStatus(response.message || 'Changes saved successfully.', false);
+     showToast(response.message || 'Changes saved successfully.', 'success');
+
+     refreshSupervisorLocalReportAfterEdit(payload);
+
+     document.getElementById('supervisorDetailCard').style.display = 'none';
+     currentSupervisorReport = null;
+   })
+
+    .withFailureHandler(function(error) {
+      hideLoading();
+      showSupervisorStatus(error.message || 'Failed to save changes.', true);
+      showToast(error.message || 'Failed to save changes.', 'error');
+    })
+    .updateSupervisorReport(appData.currentUserEmail, payload);
+}
+
+function handleReviewAction(status) {
+  if (!currentSupervisorReport) return;
+
+  clearToast();
+
+  const commentBox = document.getElementById('supervisorComment');
+  const comment = commentBox ? commentBox.value : '';
+
+  if (status === 'Denied' && !comment.trim()) {
+    showSupervisorStatus('Supervisor comment is required when denying a note.', true);
+    showToast('Supervisor comment is required when denying a note.', 'error');
+    return;
+  }
+
+  const reviewedSubmissionId = currentSupervisorReport.submissionId;
+
+  showLoading(status === 'Approved' ? 'Approving report...' : 'Denying report...');
+
+  google.script.run
+    .withSuccessHandler(function(response) {
+      hideLoading();
+
+      showToast(
+        (response && response.message) || 'Review completed successfully.',
+        'success'
+      );
+
+      if (supervisorReportDetailsMap[reviewedSubmissionId]) {
+        supervisorReportDetailsMap[reviewedSubmissionId].status = status;
+        supervisorReportDetailsMap[reviewedSubmissionId].supervisorComment = comment || '';
+      }
+
+      removeReviewedReportFromSupervisorList(reviewedSubmissionId);
+
+      document.getElementById('supervisorDetailCard').style.display = 'none';
+      currentSupervisorReport = null;
+
+      dashboardLoaded = false;
+      supervisorReportsLoaded = false;
+    })
+    .withFailureHandler(function(error) {
+      hideLoading();
+
+      showSupervisorStatus(
+        (error && error.message) || 'Failed to review report.',
+        true
+      );
+
+      showToast(
+        (error && error.message) || 'Failed to review report.',
+        'error'
+      );
+    })
+    .reviewSubmission(
+      appData.currentUserEmail,
+      reviewedSubmissionId,
+      status,
+      comment
+    );
+}
+
+function removeReviewedReportFromSupervisorList(submissionId) {
+  const container = document.getElementById('supervisorReportsList');
+  if (!container || !submissionId) return;
+
+  const button = container.querySelector(
+    '.open-supervisor-report-btn[data-id="' + submissionId + '"]'
+  );
+
+  if (!button) return;
+
+  const row = button.closest('tr');
+  if (row) {
+    row.remove();
+  }
+
+  delete supervisorReportDetailsMap[submissionId];
+}
+
+function deleteCurrentSupervisorReport() {
+  if (!currentSupervisorReport || !currentSupervisorReport.submissionId) {
+    showToast('Open a report first.', 'error');
+    return;
+  }
+
+  const confirmed = confirm(
+    'Are you sure you want to delete this report? This action cannot be undone.'
+  );
+
+  if (!confirmed) return;
+
+  showLoading('Deleting report...');
+
+  google.script.run
+    .withSuccessHandler(function(response) {
+      hideLoading();
+
+      showToast(
+        (response && response.message) || 'Report deleted successfully.',
+        'success'
+      );
+
+      document.getElementById('supervisorDetailCard').style.display = 'none';
+      currentSupervisorReport = null;
+
+      loadSupervisorReports();
+
+      if (typeof loadDashboard === 'function') {
+        loadDashboard();
+      }
+    })
+    .withFailureHandler(function(error) {
+      hideLoading();
+
+      const message = (error && error.message) || 'Failed to delete report.';
+      showSupervisorStatus(message, true);
+      showToast(message, 'error');
+    })
+    .deleteSupervisorReport(
+      appData.currentUserEmail,
+      currentSupervisorReport.submissionId
+    );
+}
+
+      function showSupervisorStatus(message, isError) {
+        const el = document.getElementById('supervisorStatusMessage');
+        el.textContent = message;
+        el.className = isError ? 'status-message error' : 'status-message success';
+      }
+
+      function formatDateForDisplay(value) {
+  if (!value) return '';
+
+  if (value instanceof Date && !isNaN(value.getTime())) {
+    const year = value.getFullYear();
+    const month = String(value.getMonth() + 1).padStart(2, '0');
+    const day = String(value.getDate()).padStart(2, '0');
+
+    return year + '-' + month + '-' + day;
+  }
+
+  let text = String(value).trim();
+
+  // Remove accidental leading plus signs
+  text = text.replace(/^\+/, '');
+
+  // Fix malformed values like 202026-04 or 202026-04-15
+  let badYearMatch = text.match(/^20(\d{4})-(\d{1,2})(?:-(\d{1,2}))?$/);
+  if (badYearMatch) {
+    const correctedYear = badYearMatch[1].slice(0, 4);
+    const month = String(Number(badYearMatch[2])).padStart(2, '0');
+    const day = String(Number(badYearMatch[3] || 1)).padStart(2, '0');
+
+    return correctedYear + '-' + month + '-' + day;
+  }
+
+  // Handles yyyy-mm-dd
+  let match = text.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (match) {
+    return (
+      match[1] +
+      '-' +
+      String(Number(match[2])).padStart(2, '0') +
+      '-' +
+      String(Number(match[3])).padStart(2, '0')
+    );
+  }
+
+  // Handles mm/dd/yyyy
+  match = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (match) {
+    return (
+      match[3] +
+      '-' +
+      String(Number(match[1])).padStart(2, '0') +
+      '-' +
+      String(Number(match[2])).padStart(2, '0')
+    );
+  }
+
+  const fallback = new Date(text);
+
+  if (!isNaN(fallback.getTime())) {
+    const year = fallback.getFullYear();
+    const month = String(fallback.getMonth() + 1).padStart(2, '0');
+    const day = String(fallback.getDate()).padStart(2, '0');
+
+    return year + '-' + month + '-' + day;
+  }
+
+  return text;
+}
+
+      function normalizeDateForInput(value) {
+        if (!value) return '';
+        const d = new Date(value);
+        if (isNaN(d.getTime())) return String(value).slice(0, 10);
+        return d.toISOString().slice(0, 10);
+      }
+
+      function escapeHtml(value) {
+        return String(value || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function escapeHtmlAttr(value) {
+        return escapeHtml(value);
+      }
+
+      function escapeJs(value) {
+        return String(value || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      }
+
+      function showToast(message, type) {
+  const container = document.getElementById('toastContainer');
+  if (!container) {
+    alert(message); // fallback
+    return;
+  }
+
+  const toast = document.createElement('div');
+  toast.className = 'toast ' + (type || '');
+  toast.textContent = message;
+
+  container.appendChild(toast);
+
+  setTimeout(function () {
+    toast.classList.add('show');
+  }, 10);
+
+  setTimeout(function () {
+    toast.classList.remove('show');
+    setTimeout(function () {
+      toast.remove();
+    }, 250);
+  }, 3000);
+}
+
+function clearToast() {
+  const toast = document.getElementById('toastMessage');
+  if (toast) {
+    toast.style.display = 'none';
+    toast.textContent = '';
+  }
+}
+
+function triggerPdfDownload(pdfInfo) {
+  if (!pdfInfo || !pdfInfo.driveUrl) {
+    showToast('PDF saved to Drive, but no Drive link was returned.', 'error');
+    return;
+  }
+
+  showToast('PDF saved to Drive successfully.', 'success');
+}
+
+function redownloadMyApprovedReport(submissionId) {
+  showLoading('Preparing PDF...');
+
+  google.script.run
+    .withSuccessHandler(function(pdfInfo) {
+      hideLoading();
+      triggerPdfDownload(pdfInfo);
+    })
+    .withFailureHandler(function(error) {
+      hideLoading();
+      showToast(error.message || 'Failed to prepare PDF.', 'error');
+    })
+    .getMyApprovedPdf(appData.currentUserEmail, submissionId);
+}
+
+function downloadCurrentSupervisorPdf() {
+  if (!currentSupervisorReport || !currentSupervisorReport.submissionId) {
+    showToast('Open a report first.', 'error');
+    return;
+  }
+
+  showLoading('Creating PDF in Drive...');
+
+  google.script.run
+    .withSuccessHandler(function(pdfInfo) {
+  hideLoading();
+
+  showToast('PDF saved to Drive successfully.', 'success');
+
+  document.getElementById('supervisorDetailCard').style.display = 'none';
+  currentSupervisorReport = null;
+
+  supervisorReportsLoaded = false;
+  dashboardLoaded = false;
+
+})
+    .withFailureHandler(function(error) {
+      hideLoading();
+
+      const message = (error && error.message) || 'Failed to create PDF.';
+      showSupervisorStatus(message, true);
+      showToast(message, 'error');
+    })
+    .getSupervisorApprovedPdf(
+      appData.currentUserEmail,
+      currentSupervisorReport.submissionId
+    );
+}
+
+function redownloadSupervisorApprovedReport(submissionId) {
+  showLoading('Preparing PDF...');
+
+  google.script.run
+    .withSuccessHandler(function(pdfInfo) {
+      hideLoading();
+      triggerPdfDownload(pdfInfo);
+    })
+    .withFailureHandler(function(error) {
+      hideLoading();
+      showToast(error.message || 'Failed to prepare PDF.', 'error');
+    })
+    .getSupervisorApprovedPdf(appData.currentUserEmail, submissionId);
+}
+
+function loadDashboard() {
+  showLoading('Loading dashboard...');
+  google.script.run
+    .withSuccessHandler(function(data) {
+      hideLoading();
+      dashboardReports = data.reports || [];
+      filteredDashboardReports = dashboardReports;
+
+      populateDataList('dashboardMemberList', data.members || []);
+
+      const uniqueDates = [...new Set(
+  (data.reports || [])
+    .map(function(r) {
+      return formatDateForDashboard(r.date);
+    })
+    .filter(Boolean)
+)].sort();
+
+populateDataList('dashboardDateList', uniqueDates);
+
+      document.getElementById('dashboardMemberFilter').addEventListener('input', applyDashboardFilters);
+      document.getElementById('dashboardDateFilter').addEventListener('input', applyDashboardFilters);
+      document.getElementById('dashboardTableSearch').addEventListener('input', function() {
+        dashboardPageNumber = 1;
+        renderDashboardTable();
+      });
+
+      applyDashboardFilters();
+    })
+    .withFailureHandler(function(error) {
+      hideLoading();
+      showToast(error.message || 'Failed to load dashboard.', 'error');
+    })
+    .getDashboardData();
+}
+
+function applyDashboardFilters() {
+  const member = document.getElementById('dashboardMemberFilter').value.trim().toLowerCase();
+  const date = document.getElementById('dashboardDateFilter').value.trim().toLowerCase();
+
+  filteredDashboardReports = dashboardReports.filter(function(r) {
+    const memberMatch = !member || String(r.memberName || '').toLowerCase().includes(member);
+    const dateMatch = !date || formatDateForDashboard(r.date).toLowerCase().includes(date);
+    const specialistMatch = !selectedSpecialist || r.specialistEmail === selectedSpecialist;
+
+    return memberMatch && dateMatch && specialistMatch;
+  });
+
+  dashboardPageNumber = 1;
+  renderDashboard();
+}
+
+function renderDashboard() {
+  document.getElementById('metricTotal').textContent = filteredDashboardReports.length;
+  document.getElementById('metricMembers').textContent =
+    new Set(filteredDashboardReports.map(r => r.memberName).filter(Boolean)).size;
+  document.getElementById('metricPending').textContent =
+    filteredDashboardReports.filter(r => r.status === 'Pending').length;
+  document.getElementById('metricApproved').textContent =
+    filteredDashboardReports.filter(r => r.status === 'Approved').length;
+  document.getElementById('metricDenied').textContent =
+    filteredDashboardReports.filter(r => r.status === 'Denied').length;
+
+  renderBarChart();
+  renderPieChart();
+  renderDashboardTable();
+}
+
+function renderBarChart() {
+  const ctx = document.getElementById('reportsBarChart');
+  const grouped = {};
+
+  if (!ctx) return;
+
+  if (selectedYear) {
+    document.getElementById('barChartTitle').textContent =
+      'Reports Submitted Per Month - ' + selectedYear;
+
+    document.getElementById('drillUpBtn').style.display = 'inline-block';
+    document.getElementById('drillDownBtn').style.display = 'none';
+
+    filteredDashboardReports.forEach(function(r) {
+      const d = parseDashboardDate(r.date);
+      if (!d) return;
+
+      if (d.getFullYear() !== selectedYear) return;
+
+      const monthIndex = d.getMonth();
+      const key = String(monthIndex);
+
+      grouped[key] = (grouped[key] || 0) + 1;
+    });
+
+    const monthNames = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+    ];
+
+    const labels = Object.keys(grouped)
+      .map(Number)
+      .sort(function(a, b) {
+        return a - b;
+      });
+
+    renderDashboardBarChart(
+      labels.map(function(monthIndex) {
+        return monthNames[monthIndex];
+      }),
+      labels.map(function(monthIndex) {
+        return grouped[String(monthIndex)];
+      })
+    );
+
+    return;
+  }
+
+  document.getElementById('barChartTitle').textContent =
+    'Reports Submitted Per Year';
+
+  document.getElementById('drillUpBtn').style.display = 'none';
+  document.getElementById('drillDownBtn').style.display = 'inline-block';
+
+  filteredDashboardReports.forEach(function(r) {
+    const d = parseDashboardDate(r.date);
+    if (!d) return;
+
+    const year = d.getFullYear();
+
+    if (year < 2025 || year > 2035) return;
+
+    grouped[year] = (grouped[year] || 0) + 1;
+  });
+
+  const labels = Object.keys(grouped)
+    .map(Number)
+    .filter(function(year) {
+     return grouped[year] > 0;
+    })
+    .sort(function(a, b) {
+      return a - b;
+    });
+
+    if (!labels.length) {
+     labels.push(new Date().getFullYear());
+     grouped[labels[0]] = 0;
+    }
+
+  renderDashboardBarChart(
+    labels.map(String),
+    labels.map(function(year) {
+      return grouped[year];
+    })
+  );
+}
+
+function renderDashboardBarChart(labels, values) {
+  const ctx = document.getElementById('reportsBarChart');
+
+  if (barChart) {
+    barChart.destroy();
+  }
+
+  barChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: labels,
+      datasets: [{
+        label: 'Reports',
+        data: values,
+        maxBarThickness: 60
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        y: {
+          beginAtZero: true,
+          ticks: {
+            precision: 0
+          }
+        }
+      },
+      plugins: {
+        legend: {
+          display: false
+        }
+      },
+      onClick: function(evt, elements) {
+        if (!elements.length || selectedYear) return;
+
+        selectedYear = Number(labels[elements[0].index]);
+        renderBarChart();
+      }
+    }
+  });
+}
+
+function parseDashboardDate(value) {
+  if (!value) return null;
+
+  if (value instanceof Date && !isNaN(value.getTime())) {
+    return value;
+  }
+
+  const text = String(value).trim();
+
+  // Handles yyyy-mm-dd
+  let match = text.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (match) {
+    return new Date(
+      Number(match[1]),
+      Number(match[2]) - 1,
+      Number(match[3])
+    );
+  }
+
+  // Handles mm/dd/yyyy
+  match = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (match) {
+    return new Date(
+      Number(match[3]),
+      Number(match[1]) - 1,
+      Number(match[2])
+    );
+  }
+
+  const fallback = new Date(text);
+  return isNaN(fallback.getTime()) ? null : fallback;
+}
+
+function drillDownFirstYear() {
+  if (selectedYear) return;
+
+  const years = filteredDashboardReports
+    .map(function(r) {
+      const d = parseDashboardDate(r.date);
+      return d ? d.getFullYear() : null;
+    })
+    .filter(function(year) {
+      return year && year >= 2020 && year <= 2035;
+    })
+    .sort(function(a, b) {
+      return a - b;
+    });
+
+  if (!years.length) return;
+
+  selectedYear = years[0];
+  renderBarChart();
+}
+
+function drillUpYear() {
+  selectedYear = null;
+  renderBarChart();
+}
+
+function renderPieChart() {
+  const ctx = document.getElementById('specialistPieChart');
+  const grouped = {};
+
+  filteredDashboardReports.forEach(function(r) {
+    const key = r.specialistEmail || 'Unknown';
+    grouped[key] = (grouped[key] || 0) + 1;
+  });
+
+  const labels = Object.keys(grouped);
+
+  if (pieChart) pieChart.destroy();
+
+  pieChart = new Chart(ctx, {
+    type: 'pie',
+    data: {
+      labels: labels,
+      datasets: [{
+        data: labels.map(label => grouped[label])
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      onClick: function(evt, elements) {
+        if (!elements.length) return;
+
+        const clicked = labels[elements[0].index];
+        selectedSpecialist = selectedSpecialist === clicked ? '' : clicked;
+        applyDashboardFilters();
+      }
+    }
+  });
+}
+
+function renderDashboardTable() {
+  const tbody = document.getElementById('dashboardTableBody');
+  const search = document.getElementById('dashboardTableSearch').value.trim().toLowerCase();
+  const grouped = {};
+
+  filteredDashboardReports.forEach(function(r) {
+    if (!r.memberName) return;
+    if (search && !r.memberName.toLowerCase().includes(search)) return;
+
+    grouped[r.memberName] = (grouped[r.memberName] || 0) + 1;
+  });
+
+  const rows = Object.keys(grouped).sort().map(function(memberName) {
+    return {
+      memberName: memberName,
+      total: grouped[memberName]
+    };
+  });
+
+  const totalPages = Math.max(1, Math.ceil(rows.length / dashboardTablePageSize));
+  dashboardPageNumber = Math.min(dashboardPageNumber, totalPages);
+
+  const start = (dashboardPageNumber - 1) * dashboardTablePageSize;
+  const pageRows = rows.slice(start, start + dashboardTablePageSize);
+
+  tbody.innerHTML = pageRows.map(function(row) {
+    return `
+      <tr>
+        <td>${escapeHtml(row.memberName)}</td>
+        <td>${row.total}</td>
+      </tr>
+    `;
+  }).join('');
+
+  document.getElementById('dashboardPageInfo').textContent =
+    'Page ' + dashboardPageNumber + ' of ' + totalPages;
+
+  document.getElementById('dashboardPrevBtn').disabled = dashboardPageNumber <= 1;
+  document.getElementById('dashboardNextBtn').disabled = dashboardPageNumber >= totalPages;
+}
+
+function dashboardPrevPage() {
+  if (dashboardPageNumber > 1) {
+    dashboardPageNumber--;
+    renderDashboardTable();
+  }
+}
+
+function dashboardNextPage() {
+  dashboardPageNumber++;
+  renderDashboardTable();
+}
+
+function formatDateForDashboard(value) {
+  if (!value) return '';
+
+  const d = new Date(value);
+  if (isNaN(d.getTime())) return String(value);
+
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  const year = d.getFullYear();
+
+  return month + '/' + day + '/' + year;
+}
+
+let latestGeminiReviewText = '';
+
+function openGeminiReviewModal() {
+  if (!currentSupervisorReport || !currentSupervisorReport.submissionId) {
+    showToast('Open a report first.', 'error');
+    return;
+  }
+
+  const modal = document.getElementById('geminiModal');
+  const output = document.getElementById('geminiReviewOutput');
+  const questionInput = document.getElementById('geminiQuestionInput');
+
+  if (modal) {
+    modal.style.display = 'flex';
+  }
+
+  if (questionInput) {
+    questionInput.value = '';
+    questionInput.placeholder = 'Ask a follow-up question after reading the summary. Example: What details are missing from the note?';
+  }
+
+  if (output) {
+    output.textContent = 'Gemini is preparing a detailed summary of the report...';
+  }
+
+  runGeminiSupervisorReview();
+}
+
+function closeGeminiReviewModal() {
+  const modal = document.getElementById('geminiModal');
+  if (modal) {
+    modal.style.display = 'none';
+  }
+}
+
+function runGeminiSupervisorReview() {
+  if (window.geminiCooldown && Date.now() - window.geminiCooldown < 3000) {
+  showToast('Please wait a few seconds before asking Gemini again.', 'error');
+  return;
+  }
+  
+  window.geminiCooldown = Date.now();
+  
+  if (!currentSupervisorReport || !currentSupervisorReport.submissionId) {
+    showToast('Open a report first.', 'error');
+    return;
+  }
+
+  const questionInput = document.getElementById('geminiQuestionInput');
+  const output = document.getElementById('geminiReviewOutput');
+
+  const supervisorQuestion = questionInput
+    ? questionInput.value.trim()
+    : '';
+
+  latestGeminiReviewText = '';
+
+  if (output) {
+    output.textContent = 'Gemini is reviewing this report...';
+  }
+
+  showLoading('Gemini is reviewing this report...');
+
+  google.script.run
+    .withSuccessHandler(function(responseText) {
+      hideLoading();
+
+      latestGeminiReviewText = responseText || '';
+
+      if (output) {
+        output.textContent = latestGeminiReviewText || 'Gemini returned no review text.';
+      }
+    })
+    .withFailureHandler(function(error) {
+      hideLoading();
+
+      const message = error && error.message
+        ? error.message
+        : 'Gemini review failed.';
+
+      if (output) {
+        if (message.includes('quota') || message.includes('Bandwidth')) {
+  output.textContent = 'Gemini is temporarily busy. Please wait about 1 minute and try again.';
+} else {
+  output.textContent = message;
+}
+      }
+
+      showToast(message, 'error');
+    })
+    .askGeminiForSupervisorReview(
+      appData.currentUserEmail,
+      currentSupervisorReport.submissionId,
+      supervisorQuestion
+    );
+}
+
+function copyGeminiToSupervisorComment() {
+  const commentBox = document.getElementById('supervisorComment');
+
+  if (!latestGeminiReviewText) {
+    showToast('There is no Gemini review to copy yet.', 'error');
+    return;
+  }
+
+  const suggestedComment = extractSuggestedSupervisorComment(latestGeminiReviewText);
+  commentBox.value = suggestedComment || latestGeminiReviewText;
+
+  showToast('Gemini suggestion copied to supervisor comment.', 'success');
+}
+
+function extractSuggestedSupervisorComment(text) {
+  const marker = 'Suggested Supervisor Comment:';
+  const index = text.indexOf(marker);
+
+  if (index === -1) {
+    return text;
+  }
+
+  return text.slice(index + marker.length).trim();
+}
+
+function showToast(message, type) {
+  const container = document.getElementById('toastContainer');
+  if (!container) return;
+
+  const toast = document.createElement('div');
+  toast.className = 'toast ' + (type || '');
+  toast.textContent = message;
+
+  container.appendChild(toast);
+
+  setTimeout(() => {
+    toast.classList.add('show');
+  }, 10);
+
+  setTimeout(() => {
+    toast.classList.remove('show');
+    setTimeout(() => toast.remove(), 250);
+  }, 3000);
+}
+
+    </script>
+
+  </body>
+</html>
